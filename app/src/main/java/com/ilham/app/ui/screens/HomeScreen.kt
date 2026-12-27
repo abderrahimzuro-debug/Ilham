@@ -52,6 +52,7 @@ import com.ilham.app.data.HijriDateHelper
 import com.ilham.app.data.IlhamPreferences
 import com.ilham.app.data.IlhamSampleRepository
 import com.ilham.app.data.IlhamSearchEngine
+import com.ilham.app.data.CityLocation
 import com.ilham.app.data.PrayerLocationResolver
 import com.ilham.app.data.PrayerTimesCalculator
 import com.ilham.app.data.SmartChallengeEngine
