@@ -2,6 +2,8 @@ package com.ilham.app.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -10,7 +12,7 @@ class IlhamPreferences(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("ilham_prefs", Context.MODE_PRIVATE)
 
-    private fun todayKey(): String =
+    fun todayKey(): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
     var uiLanguage: String
@@ -61,6 +63,71 @@ class IlhamPreferences(context: Context) {
         get() = prefs.getInt("lifetime_tasbih_count", 0)
         set(value) = prefs.edit().putInt("lifetime_tasbih_count", value.coerceAtLeast(0)).apply()
 
+    // --- Smart Challenge Profile & Multi-Day Progress ---
+    var ageGroupId: String
+        get() = prefs.getString("user_age_group", AgeGroup.ADULT.id) ?: AgeGroup.ADULT.id
+        set(value) = prefs.edit().putString("user_age_group", value).apply()
+
+    var hasIncome: Boolean
+        get() = prefs.getBoolean("user_has_income", true)
+        set(value) = prefs.edit().putBoolean("user_has_income", value).apply()
+
+    fun getCompletedChallengeIds(): Set<String> =
+        prefs.getStringSet("completed_smart_challenges", emptySet())?.toSet() ?: emptySet()
+
+    fun markChallengeCompleted(id: String) {
+        val updated = getCompletedChallengeIds().toMutableSet().apply { add(id) }
+        prefs.edit()
+            .putStringSet("completed_smart_challenges", updated)
+            .putInt("smart_total_completed", prefs.getInt("smart_total_completed", 0) + 1)
+            .apply()
+    }
+
+    fun getTotalSmartChallengesCompleted(): Int =
+        prefs.getInt("smart_total_completed", 0)
+
+    fun getActiveChallenges(): List<ActiveChallengeProgress> {
+        val raw = prefs.getString("active_smart_challenges", "[]") ?: "[]"
+        val result = mutableListOf<ActiveChallengeProgress>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                result.add(
+                    ActiveChallengeProgress(
+                        challengeId = o.getString("id"),
+                        titleAr = o.getString("titleAr"),
+                        titleEn = o.getString("titleEn"),
+                        categoryNameAr = o.getString("categoryAr"),
+                        durationDays = o.getInt("durationDays"),
+                        completedDays = o.getInt("completedDays"),
+                        lastLoggedDate = o.optString("lastLoggedDate", "")
+                    )
+                )
+            }
+        } catch (_: Exception) {
+        }
+        return result
+    }
+
+    fun saveActiveChallenges(items: List<ActiveChallengeProgress>) {
+        val arr = JSONArray()
+        items.forEach { item ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", item.challengeId)
+                    put("titleAr", item.titleAr)
+                    put("titleEn", item.titleEn)
+                    put("categoryAr", item.categoryNameAr)
+                    put("durationDays", item.durationDays)
+                    put("completedDays", item.completedDays)
+                    put("lastLoggedDate", item.lastLoggedDate)
+                }
+            )
+        }
+        prefs.edit().putString("active_smart_challenges", arr.toString()).apply()
+    }
+
     fun getBookmarks(): Set<String> =
         prefs.getStringSet("ayah_bookmarks", emptySet())?.toSet() ?: emptySet()
 
@@ -77,9 +144,6 @@ class IlhamPreferences(context: Context) {
         prefs.edit().putStringSet("ayah_bookmarks", current).apply()
         return added
     }
-
-    fun isBookmarked(surahNumber: Int, ayahInSurah: Int): Boolean =
-        getBookmarks().contains("$surahNumber:$ayahInSurah")
 
     fun isAdhanEnabled(prayerKey: String): Boolean =
         prefs.getBoolean("adhan_enabled_$prayerKey", prayerKey != "sunrise")

@@ -41,6 +41,7 @@ import com.ilham.app.ui.screens.HadithFiqhScreen
 import com.ilham.app.ui.screens.HomeScreen
 import com.ilham.app.ui.screens.QuranScreen
 import com.ilham.app.ui.screens.SettingsScreen
+import com.ilham.app.ui.screens.SmartChallengesScreen
 import com.ilham.app.ui.theme.IlhamTheme
 
 sealed class IlhamRoute(
@@ -103,6 +104,10 @@ fun IlhamApp() {
     )
 
     fun navigateToTab(route: String) {
+        if (route == "challenges") {
+            navController.navigate("challenges")
+            return
+        }
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) {
                 saveState = true
@@ -141,6 +146,13 @@ fun IlhamApp() {
                         hanafiAsr = hanafiAsr,
                         minuteOffset = minuteOffset,
                         onNavigate = { target -> navigateToTab(target) }
+                    )
+                }
+                composable("challenges") {
+                    SmartChallengesScreen(
+                        isArabic = uiLanguage == "ar",
+                        prefs = prefs,
+                        onBack = { navController.popBackStack() }
                     )
                 }
                 composable(IlhamRoute.Quran.route) {

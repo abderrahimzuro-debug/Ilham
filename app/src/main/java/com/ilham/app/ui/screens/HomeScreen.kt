@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -47,6 +48,7 @@ import com.ilham.app.data.IlhamPreferences
 import com.ilham.app.data.IlhamSampleRepository
 import com.ilham.app.data.IlhamSearchEngine
 import com.ilham.app.data.PrayerTimesCalculator
+import com.ilham.app.data.SmartChallengeEngine
 import kotlinx.coroutines.delay
 import java.util.Calendar
 
@@ -101,6 +103,8 @@ fun HomeScreen(
             IlhamSampleRepository.challenges.forEach { put(it.id, prefs.isChallengeDone(it.id)) }
         }
     }
+
+    val activeSmartCount = remember { prefs.getActiveChallenges().size }
 
     val searchResults = remember(searchQuery, isArabic) {
         IlhamSearchEngine.search(searchQuery, isArabic)
@@ -295,6 +299,55 @@ fun HomeScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            item {
+                Card(
+                    onClick = { onNavigate("challenges") },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Column {
+                                Text(
+                                    text = if (isArabic) "محرك التحديات الذكي (2,000 تحدي)" else "Smart Challenges (2,000)",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = if (isArabic) {
+                                        "متجدد حسب الوقت الهجري والعمر • نشطة: $activeSmartCount"
+                                    } else {
+                                        "Adapts to Hijri calendar & age • Active: $activeSmartCount"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        }
+                        Text(
+                            text = "${SmartChallengeEngine.TARGET_BANK_SIZE}",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
                     }
                 }
             }
