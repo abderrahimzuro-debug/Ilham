@@ -1,0 +1,41 @@
+name: Download and Commit Ilham Sources
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'sources/download_sources.sh'
+      - '.github/workflows/download-sources.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run download script
+        run: |
+          chmod +x sources/download_sources.sh
+          bash sources/download_sources.sh
+
+      - name: Remove nested .git folders and guard GitHub file size limit
+        run: |
+          find sources/downloaded -mindepth 2 -name ".git" -type d -exec rm -rf {} +
+          find sources/downloaded -type f -size +95M -print -delete
+
+      - name: Commit and push downloaded files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sources/downloaded
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "chore: download and store Ilham source files inside sources/"
+          git push
