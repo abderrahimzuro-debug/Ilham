@@ -24,7 +24,26 @@ jobs:
           gradle-version: 8.9
 
       - name: Run unit tests
-        run: gradle testDebugUnitTest --no-daemon
+        run: |
+          set +e
+          gradle testDebugUnitTest --no-daemon > /tmp/gradle-test.log 2>&1
+          code=$?
+          cat /tmp/gradle-test.log
+          if [ $code -ne 0 ]; then
+            grep -E "^e: |FAILED|AssertionError|expected|but was|Unresolved|What went wrong" /tmp/gradle-test.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+            exit $code
+          fi
+
+      - name: Upload unit test reports
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ilham-unit-test-reports
+          path: |
+            app/build/reports/tests/
+            app/build/test-results/
+          if-no-files-found: ignore
 
       - name: Run Android Lint
         continue-on-error: true
