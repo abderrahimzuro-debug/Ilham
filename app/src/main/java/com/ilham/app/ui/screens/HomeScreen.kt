@@ -52,6 +52,7 @@ import com.ilham.app.data.HijriDateHelper
 import com.ilham.app.data.IlhamPreferences
 import com.ilham.app.data.IlhamSampleRepository
 import com.ilham.app.data.IlhamSearchEngine
+import com.ilham.app.data.PrayerLocationResolver
 import com.ilham.app.data.PrayerTimesCalculator
 import com.ilham.app.data.SmartChallengeEngine
 import com.ilham.app.ui.components.IlhamHeroCard
@@ -84,46 +85,73 @@ fun HomeScreen(
         }
     }
 
+    // Local calendar day (yyyy-MM-dd in the device zone). Using it as a
+    // remember key means day-scoped state refreshes when the app stays open
+    // past midnight instead of showing yesterday's data.
+    val todayKey = remember(nowMillis) {
+        val c = Calendar.getInstance().apply { timeInMillis = nowMillis }
+        "%04d-%02d-%02d".format(
+            c.get(Calendar.YEAR),
+            c.get(Calendar.MONTH) + 1,
+            c.get(Calendar.DAY_OF_MONTH)
+        )
+    }
     val city = remember(cityId) { PrayerTimesCalculator.cityById(cityId) }
-    val hijriDate = remember(isArabic) { HijriDateHelper.formatToday(isArabic) }
-    val dayOfYear = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
+    // Effective prayer location: stored GPS fix when auto-location is on,
+    // otherwise the selected city (computed in the city's own time zone).
+    val resolvedLocation = remember(cityId, prefs.useAutoLocation, prefs.autoLatitude, prefs.autoLongitude) {
+        PrayerLocationResolver.resolve(prefs)
+    }
+    val hijriDate = remember(isArabic, todayKey) { HijriDateHelper.formatToday(isArabic) }
+    val dayOfYear = remember(todayKey) { Calendar.getInstance().apply { timeInMillis = nowMillis }.get(Calendar.DAY_OF_YEAR) }
     val dailyAyah = IlhamSampleRepository.dailyAyahs[dayOfYear % IlhamSampleRepository.dailyAyahs.size]
     val dailyHadith = IlhamSampleRepository.authenticHadiths[dayOfYear % IlhamSampleRepository.authenticHadiths.size]
 
-    val prayers = remember(methodId, cityId, hanafiAsr, minuteOffset, nowMillis / 60_000L) {
+    val prayers = remember(methodId, resolvedLocation, hanafiAsr, minuteOffset, nowMillis / 60_000L) {
         PrayerTimesCalculator.calculateToday(
-            latitude = city.latitude,
-            longitude = city.longitude,
+            latitude = resolvedLocation.latitude,
+            longitude = resolvedLocation.longitude,
             methodId = methodId,
             hanafiAsr = hanafiAsr,
             minuteOffset = minuteOffset,
-            nowMillis = nowMillis
+            nowMillis = nowMillis,
+            timeZoneId = resolvedLocation.timeZoneId
         )
     }
     val nextPrayer = prayers.firstOrNull { it.isNext } ?: prayers.first()
+    val isFallbackDay = prayers.firstOrNull()?.isFallback == true
 
-    val adhanStates = remember {
+    val adhanStates = remember(todayKey) {
         mutableStateMapOf<String, Boolean>().apply {
             prayers.forEach { put(it.key, prefs.isAdhanEnabled(it.key)) }
         }
     }
 
-    val challengeStates = remember {
+    val challengeStates = remember(todayKey) {
         mutableStateMapOf<String, Boolean>().apply {
             IlhamSampleRepository.challenges.forEach { put(it.id, prefs.isChallengeDone(it.id)) }
         }
     }
 
-    val activeSmartCount = remember { prefs.getActiveChallenges().size }
+    val activeSmartCount = remember(todayKey) { prefs.getActiveChallenges().size }
 
     val searchResults = remember(searchQuery, isArabic) {
         IlhamSearchEngine.search(searchQuery, isArabic)
     }
 
     if (showQibla) {
+        // Qibla follows the same effective location as the prayer times.
+        val qiblaLocation = PrayerTimesCalculator.CityLocation(
+            id = resolvedLocation.cityId,
+            nameAr = city.nameAr,
+            nameEn = city.nameEn,
+            latitude = resolvedLocation.latitude,
+            longitude = resolvedLocation.longitude,
+            tzId = resolvedLocation.timeZoneId ?: city.tzId
+        )
         QiblaDialog(
             isArabic = isArabic,
-            city = city,
+            city = qiblaLocation,
             onDismiss = { showQibla = false }
         )
     }
@@ -162,7 +190,9 @@ fun HomeScreen(
                             border = BorderStroke(0.6.dp, IlhamColors.GoldAntique.copy(alpha = 0.45f))
                         ) {
                             Text(
-                                text = "$hijriDate • ${if (isArabic) city.nameAr else city.nameEn}",
+                                text = "$hijriDate • " + if (resolvedLocation.isGps) {
+                                    if (isArabic) "موقعي الحالي (GPS)" else "My location (GPS)"
+                                } else if (isArabic) city.nameAr else city.nameEn,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -271,6 +301,20 @@ fun HomeScreen(
                     }
                 }
             } else {
+                if (isFallbackDay) {
+                    item {
+                        Text(
+                            text = if (isArabic) {
+                                "ملاحظة: الشمس لا تصل اليوم إلى زاوية الفجر/العشاء (دوائر قطبية)؛ حُسبت المواقيت بقاعدة بديلة تقريبية — قد تختلف عن التقاويم المحلية."
+                            } else {
+                                "Note: today the sun never reaches the Fajr/Isha angle (polar region); times use an approximate fallback rule and may differ from local calendars."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                    }
+                }
                 items(prayers) { prayer ->
                     val isEnabled = adhanStates[prayer.key] ?: false
                     val cardColor by animateColorAsState(

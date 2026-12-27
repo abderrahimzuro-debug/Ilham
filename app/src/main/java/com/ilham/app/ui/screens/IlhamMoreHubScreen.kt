@@ -23,8 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.ilham.app.data.IlhamPreferences
 import com.ilham.app.data.MegaChallengeEngine
-import com.ilham.app.data.PrayerTimesCalculator
+import com.ilham.app.data.PrayerLocationResolver
 import com.ilham.app.ui.components.IlhamLiveCompassCard
 import com.ilham.app.ui.components.IlhamQuickActionTile
 import com.ilham.app.ui.components.IlhamScreenEntrance
@@ -47,7 +48,10 @@ fun IlhamMoreHubScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val city = remember(cityId) { PrayerTimesCalculator.cityById(cityId) }
+    // Qibla/compass follows the same effective location as prayer times.
+    val resolvedLocation = remember(cityId) {
+        PrayerLocationResolver.resolve(IlhamPreferences(context))
+    }
 
     var checkingUpdate by remember { mutableStateOf(false) }
     var updateStatus by remember { mutableStateOf<String?>(null) }
@@ -124,8 +128,8 @@ fun IlhamMoreHubScreen(
 
             item {
                 IlhamLiveCompassCard(
-                    latitude = city.latitude,
-                    longitude = city.longitude,
+                    latitude = resolvedLocation.latitude,
+                    longitude = resolvedLocation.longitude,
                     isArabic = isArabic
                 )
             }

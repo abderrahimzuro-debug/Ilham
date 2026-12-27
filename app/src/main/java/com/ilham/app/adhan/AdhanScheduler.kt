@@ -9,6 +9,7 @@ import android.os.Build
 import android.provider.Settings
 import com.ilham.app.data.ComputedPrayerTime
 import com.ilham.app.data.IlhamPreferences
+import com.ilham.app.data.PrayerLocationResolver
 import com.ilham.app.data.PrayerTimesCalculator
 import java.util.Calendar
 
@@ -55,14 +56,17 @@ object AdhanScheduler {
 
     private fun prayersFor(context: Context, nowMillis: Long): List<ComputedPrayerTime> {
         val prefs = IlhamPreferences(context)
-        val city = PrayerTimesCalculator.cityById(prefs.cityId)
+        // Same resolution as the UI: GPS fix when auto-location is on,
+        // otherwise the selected city in its own time zone.
+        val location = PrayerLocationResolver.resolve(prefs)
         return PrayerTimesCalculator.calculateToday(
-            latitude = city.latitude,
-            longitude = city.longitude,
+            latitude = location.latitude,
+            longitude = location.longitude,
             methodId = prefs.calculationMethodId,
             hanafiAsr = prefs.hanafiAsr,
             minuteOffset = prefs.prayerMinuteOffset,
-            nowMillis = nowMillis
+            nowMillis = nowMillis,
+            timeZoneId = location.timeZoneId
         )
     }
 

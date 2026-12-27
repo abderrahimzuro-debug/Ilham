@@ -1,6 +1,7 @@
 package com.ilham.app.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
 
@@ -71,6 +72,79 @@ class PrayerTimesCalculatorTest {
         assertEquals(
             "23:00:00",
             PrayerTimesCalculator.formatCountdown(now - 3_600_000L, now)
+        )
+    }
+
+    @Test
+    fun highLatitudePrayersRemainStrictlyOrderedAndDistinct() {
+        // Regression: hour angles were clamped into [-1, 1] before acos(), so
+        // at high latitudes several prayers collapsed onto the same fake time
+        // (e.g. lat 85 -> fajr=sunrise=asr=maghrib=isha=00:07).
+        for (lat in listOf(48.0, 60.0, 70.0, 85.0, -60.0, -75.0)) {
+            val prayers = PrayerTimesCalculator.calculateToday(
+                latitude = lat,
+                longitude = 10.0,
+                methodId = "MWL",
+                hanafiAsr = false,
+                minuteOffset = 0,
+                nowMillis = millis(2026, 6, 21, 12, 0),
+                timeZoneId = "UTC"
+            )
+            val times = prayers.map { it.timeMillis }
+            assertEquals("lat=$lat not ordered: $times", times.sorted(), times)
+            assertEquals("lat=$lat collapsed times: $times", times.size, times.distinct().size)
+        }
+    }
+
+    @Test
+    fun polarDayIsFlaggedAsFallback() {
+        val prayers = PrayerTimesCalculator.calculateToday(
+            latitude = 85.0,
+            longitude = 10.0,
+            methodId = "MWL",
+            hanafiAsr = false,
+            minuteOffset = 0,
+            nowMillis = millis(2026, 6, 21, 12, 0),
+            timeZoneId = "UTC"
+        )
+        assertTrue(prayers.all { it.isFallback })
+    }
+
+    @Test
+    fun cityTimeZoneMakesFormattedTimesLocationIndependent() {
+        // A city must render in its own time zone: computing Makkah with an
+        // explicit Asia/Riyadh zone must match computing it while the device
+        // default zone is Asia/Riyadh.
+        val instant = millis(2026, 6, 15, 12, 0)
+        val withCityTz = PrayerTimesCalculator.calculateToday(
+            latitude = 21.4225,
+            longitude = 39.8262,
+            methodId = "MWL",
+            nowMillis = instant,
+            timeZoneId = "Asia/Riyadh"
+        ).map { it.formatted }
+        val previous = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Riyadh"))
+            val withDeviceTz = PrayerTimesCalculator.calculateToday(
+                latitude = 21.4225,
+                longitude = 39.8262,
+                methodId = "MWL",
+                nowMillis = instant,
+                timeZoneId = null
+            ).map { it.formatted }
+            assertEquals(withCityTz, withDeviceTz)
+        } finally {
+            java.util.TimeZone.setDefault(previous)
+        }
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun nanLatitudeIsRejected() {
+        PrayerTimesCalculator.calculateToday(
+            latitude = Double.NaN,
+            longitude = 0.0,
+            nowMillis = millis(2026, 6, 21, 12, 0)
         )
     }
 }

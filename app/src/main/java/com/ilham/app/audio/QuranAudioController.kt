@@ -59,6 +59,14 @@ object QuranAudioController {
 
     private var mediaPlayer: MediaPlayer? = null
     private var trackerJob: Job? = null
+    private var loadJob: Job? = null
+
+    /** Bumped by every playback command (play/stop/skip). Async loads capture
+     *  the value at start and abandon their result if it changed meanwhile,
+     *  so a slow auto-next-Surah load cannot resurrect playback after the
+     *  user pressed stop (or started something else). */
+    @Volatile
+    private var playGeneration = 0
     private var currentQueue: List<TrackedAyah> = emptyList()
     private var currentWordWeights: DoubleArray = DoubleArray(0)
     private var appContextRef: Context? = null
@@ -107,6 +115,9 @@ object QuranAudioController {
         reciterId: String? = null
     ) {
         if (ayahs.isEmpty()) return
+        playGeneration++
+        loadJob?.cancel()
+        loadJob = null
         val appContext = context.applicationContext
         appContextRef = appContext
 
@@ -140,6 +151,9 @@ object QuranAudioController {
         ayah: TrackedAyah,
         reciterId: String? = null
     ) {
+        playGeneration++
+        loadJob?.cancel()
+        loadJob = null
         val appContext = context.applicationContext
         appContextRef = appContext
 
@@ -226,6 +240,9 @@ object QuranAudioController {
     }
 
     fun stop(context: Context) {
+        playGeneration++
+        loadJob?.cancel()
+        loadJob = null
         stopWordTracker()
         releasePlayer()
         currentQueue = emptyList()
@@ -235,6 +252,9 @@ object QuranAudioController {
     }
 
     internal fun stopFromService() {
+        playGeneration++
+        loadJob?.cancel()
+        loadJob = null
         stopWordTracker()
         releasePlayer()
         currentQueue = emptyList()
@@ -371,10 +391,15 @@ object QuranAudioController {
             errorMessage = null
         )
 
-        scope.launch {
+        val myGeneration = ++playGeneration
+        loadJob?.cancel()
+        loadJob = scope.launch {
             // Single shared loader: bundled asset → on-disk cache → network,
             // with atomic caching handled inside QuranContentRepository.
             val loaded = QuranContentRepository.loadSurahAyahs(appContext, nextSurahNumber).getOrNull()
+            // Abandon if the user stopped/skipped/played something else while
+            // this load was in flight (also covers loadJob cancellation races).
+            if (myGeneration != playGeneration) return@launch
             if (!loaded.isNullOrEmpty()) {
                 val ayahs = loaded.map { TrackedAyah(it.numberInSurah, it.globalNumber, it.text) }
                 val nextSurahName = QuranCatalog.allSurahs

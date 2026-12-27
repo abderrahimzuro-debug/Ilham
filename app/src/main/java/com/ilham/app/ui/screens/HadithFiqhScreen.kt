@@ -194,7 +194,18 @@ fun HadithFiqhScreen(isArabic: Boolean) {
                     item {
                         val cash = zakatCashInput.toDoubleOrNull() ?: 0.0
                         val nisab = zakatNisabInput.toDoubleOrNull() ?: 0.0
-                        val due = if (cash > 0.0 && (nisab <= 0.0 || cash >= nisab)) cash * 0.025 else 0.0
+                        // Finite guard: a pasted "Infinity" previously rendered
+                        // literally as the amount due. Negative/garbage parses
+                        // collapse to 0, which the guard also covers.
+                        val due = if (cash.isFinite() && nisab.isFinite() && cash > 0.0 && (nisab <= 0.0 || cash >= nisab)) cash * 0.025 else 0.0
+
+                        // Paste-proof decimal filter (digits + at most one dot);
+                        // the Decimal keyboard alone does not stop pasted text
+                        // such as "Infinity" or "1e6" from reaching the parser.
+                        val sanitizeDecimal: (String) -> String = { raw ->
+                            val filtered = raw.filter { it in '0'..'9' || it == '.' }
+                            if (filtered.count { it == '.' } <= 1) filtered else filtered.substringBeforeLast('.')
+                        }
 
                         IlhamSettingsGroupCard {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -206,7 +217,7 @@ fun HadithFiqhScreen(isArabic: Boolean) {
                                 )
                                 OutlinedTextField(
                                     value = zakatCashInput,
-                                    onValueChange = { zakatCashInput = it },
+                                    onValueChange = { zakatCashInput = sanitizeDecimal(it) },
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(14.dp),
                                     singleLine = true,
@@ -215,7 +226,7 @@ fun HadithFiqhScreen(isArabic: Boolean) {
                                 )
                                 OutlinedTextField(
                                     value = zakatNisabInput,
-                                    onValueChange = { zakatNisabInput = it },
+                                    onValueChange = { zakatNisabInput = sanitizeDecimal(it) },
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(14.dp),
                                     singleLine = true,
