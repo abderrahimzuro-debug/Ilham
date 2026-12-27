@@ -1,15 +1,18 @@
 package com.ilham.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -31,15 +34,21 @@ import com.ilham.app.data.IlhamSearchEngine
 fun HadithFiqhScreen(isArabic: Boolean) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
-    val tabs = if (isArabic) listOf("الأحاديث الصحيحة", "أحكام الشريعة") else listOf("Authentic Hadith", "Sharia Rulings")
+    var selectedBook by remember { mutableStateOf("الكل") }
+    var expandedFiqhId by remember { mutableStateOf<Int?>(null) }
 
-    val filteredHadiths = remember(searchQuery) {
+    val tabs = if (isArabic) listOf("الأحاديث الصحيحة", "أحكام الشريعة") else listOf("Authentic Hadith", "Sharia Rulings")
+    val books = listOf("الكل", "صحيح البخاري", "صحيح مسلم")
+
+    val filteredHadiths = remember(searchQuery, selectedBook) {
         val q = IlhamSearchEngine.normalizeArabic(searchQuery)
-        if (q.isEmpty()) IlhamSampleRepository.authenticHadiths
-        else IlhamSampleRepository.authenticHadiths.filter {
-            IlhamSearchEngine.normalizeArabic(it.textArabic).contains(q) ||
-                IlhamSearchEngine.normalizeArabic(it.chapter).contains(q) ||
-                IlhamSearchEngine.normalizeArabic(it.sourceBook).contains(q)
+        IlhamSampleRepository.authenticHadiths.filter { h ->
+            val matchBook = selectedBook == "الكل" || h.sourceBook == selectedBook
+            val matchQuery = q.isEmpty() ||
+                IlhamSearchEngine.normalizeArabic(h.textArabic).contains(q) ||
+                IlhamSearchEngine.normalizeArabic(h.chapter).contains(q) ||
+                IlhamSearchEngine.normalizeArabic(h.sourceBook).contains(q)
+            matchBook && matchQuery
         }
     }
 
@@ -85,15 +94,15 @@ fun HadithFiqhScreen(isArabic: Boolean) {
 
             if (selectedTab == 0) {
                 item {
-                    Text(
-                        text = if (isArabic) {
-                            "يقتصر هذا القسم على الأحاديث الصحيحة فقط (صحيح البخاري وصحيح مسلم)."
-                        } else {
-                            "Authentic Hadith only (Sahih al-Bukhari & Sahih Muslim, Arabic text)."
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(books) { book ->
+                            FilterChip(
+                                selected = selectedBook == book,
+                                onClick = { selectedBook = book },
+                                label = { Text(book) }
+                            )
+                        }
+                    }
                 }
 
                 // Authentic Hadith text strictly stays in Arabic regardless of UI language.
@@ -117,7 +126,12 @@ fun HadithFiqhScreen(isArabic: Boolean) {
                 }
             } else {
                 items(filteredFiqh, key = { it.id }) { topic ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    val expanded = expandedFiqhId == topic.id
+                    val details = if (isArabic) topic.detailsAr else topic.detailsEn
+                    Card(
+                        onClick = { expandedFiqhId = if (expanded) null else topic.id },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -131,6 +145,16 @@ fun HadithFiqhScreen(isArabic: Boolean) {
                                 text = if (isArabic) topic.summaryAr else topic.summaryEn,
                                 style = MaterialTheme.typography.bodyMedium
                             )
+                            AnimatedVisibility(visible = expanded) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    details.forEach { point ->
+                                        Text(
+                                            text = "• $point",
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

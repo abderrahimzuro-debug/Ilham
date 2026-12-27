@@ -49,6 +49,7 @@ fun HomeScreen(
     isArabic: Boolean,
     prefs: IlhamPreferences,
     methodId: String,
+    cityId: String,
     onNavigate: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -62,8 +63,14 @@ fun HomeScreen(
         }
     }
 
-    val prayers = remember(methodId, nowMillis / 60_000L) {
-        PrayerTimesCalculator.calculateToday(methodId = methodId, nowMillis = nowMillis)
+    val city = remember(cityId) { PrayerTimesCalculator.cityById(cityId) }
+    val prayers = remember(methodId, cityId, nowMillis / 60_000L) {
+        PrayerTimesCalculator.calculateToday(
+            latitude = city.latitude,
+            longitude = city.longitude,
+            methodId = methodId,
+            nowMillis = nowMillis
+        )
     }
     val nextPrayer = prayers.firstOrNull { it.isNext } ?: prayers.first()
 
@@ -96,7 +103,7 @@ fun HomeScreen(
                 color = MaterialTheme.colorScheme.primary
             )
             Text(
-                text = if (isArabic) "مواقيت الصلاة والأذان" else "Prayer Times & Adhan",
+                text = if (isArabic) "مواقيت الصلاة • ${city.nameAr}" else "Prayer Times • ${city.nameEn}",
                 style = MaterialTheme.typography.bodyMedium
             )
         }

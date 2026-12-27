@@ -25,6 +25,14 @@ class IlhamPreferences(context: Context) {
         get() = prefs.getString("calc_method", "MWL") ?: "MWL"
         set(value) = prefs.edit().putString("calc_method", value).apply()
 
+    var cityId: String
+        get() = prefs.getString("selected_city", "algiers") ?: "algiers"
+        set(value) = prefs.edit().putString("selected_city", value).apply()
+
+    var reciterId: String
+        get() = prefs.getString("selected_reciter", "ar.alafasy") ?: "ar.alafasy"
+        set(value) = prefs.edit().putString("selected_reciter", value).apply()
+
     var memorizationRepeatCount: Int
         get() = prefs.getInt("mem_repeat_count", 3)
         set(value) = prefs.edit().putInt("mem_repeat_count", value.coerceIn(1, 10)).apply()

@@ -22,15 +22,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.ilham.app.adhan.AdhanScheduler
 import com.ilham.app.data.PrayerTimesCalculator
+import com.ilham.app.data.QuranContentRepository
 
 @Composable
 fun SettingsScreen(
     isArabic: Boolean,
     darkTheme: Boolean,
     methodId: String,
+    cityId: String,
+    reciterId: String,
     onToggleLanguage: () -> Unit,
     onToggleTheme: () -> Unit,
-    onMethodChanged: (String) -> Unit
+    onMethodChanged: (String) -> Unit,
+    onCityChanged: (String) -> Unit,
+    onReciterChanged: (String) -> Unit
 ) {
     val context = LocalContext.current
 
@@ -124,6 +129,36 @@ fun SettingsScreen(
 
         item {
             Text(
+                text = if (isArabic) "قارئ القرآن الافتراضي" else "Default Quran Reciter",
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+
+        items(QuranContentRepository.reciters, key = { it.id }) { reciter ->
+            Card(
+                onClick = { onReciterChanged(reciter.id) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = reciter.id == reciterId,
+                        onClick = { onReciterChanged(reciter.id) }
+                    )
+                    Text(
+                        text = if (isArabic) reciter.nameAr else reciter.nameEn,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+        }
+
+        item {
+            Text(
                 text = if (isArabic) "طريقة حساب مواقيت الصلاة" else "Prayer Calculation Method",
                 style = MaterialTheme.typography.titleMedium
             )
@@ -137,7 +172,7 @@ fun SettingsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     RadioButton(
@@ -146,6 +181,36 @@ fun SettingsScreen(
                     )
                     Text(
                         text = if (isArabic) method.nameAr else method.nameEn,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+        }
+
+        item {
+            Text(
+                text = if (isArabic) "المدينة لمواقيت الصلاة" else "City for Prayer Times",
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+
+        items(PrayerTimesCalculator.cities, key = { it.id }) { city ->
+            Card(
+                onClick = { onCityChanged(city.id) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = city.id == cityId,
+                        onClick = { onCityChanged(city.id) }
+                    )
+                    Text(
+                        text = if (isArabic) city.nameAr else city.nameEn,
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }

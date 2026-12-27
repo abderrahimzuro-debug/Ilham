@@ -13,8 +13,10 @@ import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +24,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -29,93 +33,213 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.ilham.app.audio.QuranAudioPlayer
 import com.ilham.app.data.IlhamPreferences
 import com.ilham.app.data.IlhamSearchEngine
+import com.ilham.app.data.QuranAyah
 import com.ilham.app.data.QuranCatalog
+import com.ilham.app.data.QuranContentRepository
 
 @Composable
 fun QuranScreen(
     isArabic: Boolean,
-    prefs: IlhamPreferences
+    prefs: IlhamPreferences,
+    reciterId: String
 ) {
+    val context = LocalContext.current
+    val audioPlayer = remember { QuranAudioPlayer() }
+    val reciter = remember(reciterId) { QuranContentRepository.reciterById(reciterId) }
+
     var repeatCount by remember { mutableIntStateOf(prefs.memorizationRepeatCount) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedSurahNumber by remember { mutableStateOf<Int?>(null) }
+    var ayahs by remember { mutableStateOf<List<QuranAyah>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(false) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose { audioPlayer.stop() }
+    }
+
+    LaunchedEffect(selectedSurahNumber) {
+        val number = selectedSurahNumber ?: return@LaunchedEffect
+        isLoading = true
+        statusMessage = null
+        val result = QuranContentRepository.loadSurahAyahs(context, number)
+        isLoading = false
+        result.onSuccess { ayahs = it }
+            .onFailure {
+                ayahs = emptyList()
+                statusMessage = if (isArabic) {
+                    "تعذر تحميل نص السورة دون إنترنت. اتصل مرة واحدة وسيُحفظ تلقائياً."
+                } else {
+                    "Connect once to load and cache this Surah for offline reading."
+                }
+            }
+    }
 
     val selectedSurah = selectedSurahNumber?.let { num ->
         QuranCatalog.allSurahs.firstOrNull { it.number == num }
     }
 
     if (selectedSurah != null) {
-        // Mushaf text strictly stays in Arabic regardless of UI language setting.
-        val bodyText = QuranCatalog.sampleAyahs[selectedSurah.number]
-            ?: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ — (${selectedSurah.ayahCount} آية، النص الكامل قيد الربط مع نسخة مجمع الملك فهد المعتمدة)."
-
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                IconButton(onClick = { selectedSurahNumber = null }) {
-                    Icon(Icons.Rounded.ArrowBack, contentDescription = null)
-                }
-                Text(
-                    text = "سُورَةُ ${selectedSurah.nameArabic}",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            item {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = if (selectedSurah.isMakki) "مكية • ${selectedSurah.ayahCount} آية" else "مدنية • ${selectedSurah.ayahCount} آية",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                    Text(
-                        text = bodyText,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = if (isArabic) "تحفيظ القرآن بالصوت" else "Audio Memorization",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        text = if (isArabic) "عدد مرات التكرار: $repeatCount" else "Repeat count: $repeatCount",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { }) {
-                            Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                            Text(if (isArabic) " تشغيل" else " Play")
+                    IconButton(
+                        onClick = {
+                            audioPlayer.stop()
+                            isPlaying = false
+                            selectedSurahNumber = null
                         }
-                        OutlinedButton(
-                            onClick = {
-                                val next = if (repeatCount >= 10) 1 else repeatCount + 1
-                                repeatCount = next
-                                prefs.memorizationRepeatCount = next
+                    ) {
+                        Icon(Icons.Rounded.ArrowBack, contentDescription = null)
+                    }
+                    Column {
+                        Text(
+                            text = "سُورَةُ ${selectedSurah.nameArabic}",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = if (isArabic) "القارئ: ${reciter.nameAr}" else "Reciter: ${reciter.nameEn}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
+            }
+
+            item {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = if (isArabic) {
+                                "التلاوة والتحفيظ (تكرار الآية: $repeatCount مرات)"
+                            } else {
+                                "Recitation & Memorization (Repeat: ${repeatCount}x)"
+                            },
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    if (isPlaying) {
+                                        audioPlayer.stop()
+                                        isPlaying = false
+                                    } else {
+                                        statusMessage = null
+                                        audioPlayer.playSurah(
+                                            reciterId = reciterId,
+                                            surahNumber = selectedSurah.number,
+                                            onStateChanged = { isPlaying = it },
+                                            onError = { statusMessage = it }
+                                        )
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = if (isPlaying) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                                    contentDescription = null
+                                )
+                                Text(
+                                    if (isPlaying) {
+                                        if (isArabic) " إيقاف" else " Stop"
+                                    } else {
+                                        if (isArabic) " تشغيل السورة" else " Play Surah"
+                                    }
+                                )
                             }
+                            OutlinedButton(
+                                onClick = {
+                                    val next = if (repeatCount >= 10) 1 else repeatCount + 1
+                                    repeatCount = next
+                                    prefs.memorizationRepeatCount = next
+                                }
+                            ) {
+                                Icon(Icons.Rounded.Repeat, contentDescription = null)
+                                Text(" ${repeatCount}x")
+                            }
+                        }
+                        statusMessage?.let { msg ->
+                            Text(
+                                text = msg,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (isLoading) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                }
+            } else {
+                // Mushaf text strictly stays in Arabic regardless of UI language setting.
+                items(ayahs, key = { it.globalNumber }) { ayah ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.Repeat, contentDescription = null)
-                            Text(if (isArabic) " تكرار +" else " Repeat +")
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "آية ${ayah.numberInSurah}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                                Text(
+                                    text = ayah.text,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    statusMessage = null
+                                    audioPlayer.playAyah(
+                                        reciterId = reciterId,
+                                        globalAyahNumber = ayah.globalNumber,
+                                        repeatTimes = repeatCount,
+                                        onStateChanged = { isPlaying = it },
+                                        onError = { statusMessage = it }
+                                    )
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PlayArrow,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                     }
                 }

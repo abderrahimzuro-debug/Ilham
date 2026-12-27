@@ -69,6 +69,8 @@ fun IlhamApp() {
     var uiLanguage by remember { mutableStateOf(prefs.uiLanguage) }
     var darkTheme by remember { mutableStateOf(prefs.darkTheme) }
     var methodId by remember { mutableStateOf(prefs.calculationMethodId) }
+    var cityId by remember { mutableStateOf(prefs.cityId) }
+    var reciterId by remember { mutableStateOf(prefs.reciterId) }
 
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -117,13 +119,15 @@ fun IlhamApp() {
                         isArabic = uiLanguage == "ar",
                         prefs = prefs,
                         methodId = methodId,
+                        cityId = cityId,
                         onNavigate = { target -> navigateToTab(target) }
                     )
                 }
                 composable(IlhamRoute.Quran.route) {
                     QuranScreen(
                         isArabic = uiLanguage == "ar",
-                        prefs = prefs
+                        prefs = prefs,
+                        reciterId = reciterId
                     )
                 }
                 composable(IlhamRoute.Hadith.route) {
@@ -140,6 +144,8 @@ fun IlhamApp() {
                         isArabic = uiLanguage == "ar",
                         darkTheme = darkTheme,
                         methodId = methodId,
+                        cityId = cityId,
+                        reciterId = reciterId,
                         onToggleLanguage = {
                             val next = if (uiLanguage == "ar") "en" else "ar"
                             uiLanguage = next
@@ -153,6 +159,14 @@ fun IlhamApp() {
                         onMethodChanged = { next ->
                             methodId = next
                             prefs.calculationMethodId = next
+                        },
+                        onCityChanged = { next ->
+                            cityId = next
+                            prefs.cityId = next
+                        },
+                        onReciterChanged = { next ->
+                            reciterId = next
+                            prefs.reciterId = next
                         }
                     )
                 }

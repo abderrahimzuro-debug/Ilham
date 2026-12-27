@@ -22,6 +22,14 @@ data class CalculationMethod(
     val ishaIntervalMinutes: Int? = null
 )
 
+data class CityLocation(
+    val id: String,
+    val nameAr: String,
+    val nameEn: String,
+    val latitude: Double,
+    val longitude: Double
+)
+
 data class ComputedPrayerTime(
     val key: String,
     val nameAr: String,
@@ -34,9 +42,29 @@ data class ComputedPrayerTime(
 )
 
 object PrayerTimesCalculator {
-    // Default coordinates: Algiers, Algeria (user can customize later).
     const val DEFAULT_LAT = 36.7538
     const val DEFAULT_LNG = 3.0588
+
+    val cities = listOf(
+        CityLocation("algiers", "الجزائر العاصمة", "Algiers", 36.7538, 3.0588),
+        CityLocation("el_amra", "العامرة (عين الدفلى)", "El Amra (Ain Defla)", 36.2667, 1.8500),
+        CityLocation("oran", "وهران", "Oran", 35.6971, -0.6308),
+        CityLocation("constantine", "قسنطينة", "Constantine", 36.3650, 6.6147),
+        CityLocation("annaba", "عنابة", "Annaba", 36.9000, 7.7667),
+        CityLocation("setif", "سطيف", "Setif", 36.1911, 5.4137),
+        CityLocation("blida", "البليدة", "Blida", 36.4700, 2.8300),
+        CityLocation("tlemcen", "تلمسان", "Tlemcen", 34.8783, -1.3150),
+        CityLocation("bejaia", "بجاية", "Bejaia", 36.7509, 5.0567),
+        CityLocation("ouargla", "ورقلة", "Ouargla", 31.9500, 5.3167),
+        CityLocation("makkah", "مكة المكرمة", "Makkah", 21.4225, 39.8262),
+        CityLocation("madinah", "المدينة المنورة", "Madinah", 24.4672, 39.6111),
+        CityLocation("cairo", "القاهرة", "Cairo", 30.0444, 31.2357),
+        CityLocation("tunis", "تونس", "Tunis", 36.8065, 10.1815),
+        CityLocation("rabat", "الرباط", "Rabat", 34.0209, -6.8416)
+    )
+
+    fun cityById(id: String): CityLocation =
+        cities.firstOrNull { it.id == id } ?: cities.first()
 
     val methods = listOf(
         CalculationMethod("MWL", "رابطة العالم الإسلامي (الجزائر)", "Muslim World League", 18.0, 17.0),
@@ -111,7 +139,6 @@ object PrayerTimesCalculator {
         return if (nextIdx >= 0) {
             items.mapIndexed { idx, item -> item.copy(isNext = idx == nextIdx) }
         } else {
-            // All today's prayers passed; mark Fajr as next.
             items.mapIndexed { idx, item -> item.copy(isNext = idx == 0) }
         }
     }
