@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Search
@@ -71,6 +72,7 @@ fun QuranScreen(
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedSurahNumber by remember { mutableStateOf<Int?>(null) }
+    var showTasmeeMode by remember { mutableStateOf(false) }
     var ayahs by remember { mutableStateOf<List<QuranAyah>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -114,6 +116,16 @@ fun QuranScreen(
         QuranCatalog.allSurahs.firstOrNull { it.number == num }
     }
 
+    if (selectedSurah != null && showTasmeeMode && ayahs.isNotEmpty()) {
+        TasmeeScreen(
+            isArabic = isArabic,
+            surahNameAr = selectedSurah.nameArabic,
+            ayahs = ayahs,
+            onBack = { showTasmeeMode = false }
+        )
+        return
+    }
+
     if (selectedSurah != null) {
         val displayedAyahs = if (showBookmarkedOnly) {
             ayahs.filter { bookmarks.contains("${selectedSurah.number}:${it.numberInSurah}") }
@@ -136,6 +148,7 @@ fun QuranScreen(
                         onClick = {
                             audioPlayer.stop()
                             isPlaying = false
+                            showTasmeeMode = false
                             selectedSurahNumber = null
                         }
                     ) {
@@ -189,6 +202,29 @@ fun QuranScreen(
                                 )
                                 Text(if (isPlaying) (if (isArabic) " إيقاف" else " Stop") else (if (isArabic) " تشغيل" else " Play"))
                             }
+                            Button(
+                                onClick = {
+                                    audioPlayer.stop()
+                                    isPlaying = false
+                                    if (ayahs.isNotEmpty()) {
+                                        showTasmeeMode = true
+                                    } else {
+                                        statusMessage = if (isArabic) {
+                                            "حمّل آيات السورة أولاً لبدء التسميع."
+                                        } else {
+                                            "Load the Surah ayahs first to start Tasmee."
+                                        }
+                                    }
+                                }
+                            ) {
+                                Icon(Icons.Rounded.Mic, contentDescription = null)
+                                Text(if (isArabic) " تسميع" else " Tasmee")
+                            }
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             OutlinedButton(
                                 onClick = {
                                     val next = if (repeatCount >= 10) 1 else repeatCount + 1
@@ -209,14 +245,7 @@ fun QuranScreen(
                                     playbackSpeed = next
                                     prefs.audioSpeed = next
                                 }
-                            ) {
-                                Text("${playbackSpeed}x")
-                            }
-                        }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                            ) { Text("${playbackSpeed}x") }
                             OutlinedButton(
                                 onClick = {
                                     val next = (fontSizeSp - 2).coerceAtLeast(14)
@@ -231,12 +260,12 @@ fun QuranScreen(
                                     prefs.quranFontSizeSp = next
                                 }
                             ) { Text("A+") }
-                            FilterChip(
-                                selected = showBookmarkedOnly,
-                                onClick = { showBookmarkedOnly = !showBookmarkedOnly },
-                                label = { Text(if (isArabic) "المحفوظة" else "Saved") }
-                            )
                         }
+                        FilterChip(
+                            selected = showBookmarkedOnly,
+                            onClick = { showBookmarkedOnly = !showBookmarkedOnly },
+                            label = { Text(if (isArabic) "الآيات المحفوظة فقط" else "Bookmarked Only") }
+                        )
                         statusMessage?.let { msg ->
                             Text(
                                 text = msg,
