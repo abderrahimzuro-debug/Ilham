@@ -2,14 +2,20 @@ package com.ilham.app.ui.screens
 
 import android.content.Intent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,6 +29,7 @@ import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -44,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,14 +60,19 @@ import com.ilham.app.data.HijriDateHelper
 import com.ilham.app.data.IlhamPreferences
 import com.ilham.app.data.IlhamSampleRepository
 import com.ilham.app.data.IlhamSearchEngine
+import com.ilham.app.data.CityLocation
 import com.ilham.app.data.PrayerLocationResolver
 import com.ilham.app.data.PrayerTimesCalculator
 import com.ilham.app.data.SmartChallengeEngine
+import com.ilham.app.ui.components.IlhamDayProgressRing
 import com.ilham.app.ui.components.IlhamHeroCard
+import com.ilham.app.ui.components.IlhamKhatamStar
 import com.ilham.app.ui.components.IlhamOrnamentalDivider
+import com.ilham.app.ui.components.IlhamRosette
 import com.ilham.app.ui.components.IlhamScreenEntrance
 import com.ilham.app.ui.components.IlhamSectionHeader
 import com.ilham.app.ui.theme.IlhamColors
+import com.ilham.app.ui.theme.IlhamMotion
 import kotlinx.coroutines.delay
 import java.util.Calendar
 
@@ -121,6 +134,28 @@ fun HomeScreen(
     val nextPrayer = prayers.firstOrNull { it.isNext } ?: prayers.first()
     val isFallbackDay = prayers.firstOrNull()?.isFallback == true
 
+    // Fraction of the current prayer interval already elapsed, drawn as the
+    // gold arc in the hero's progress ring.
+    val effectiveNextMs = if (nextPrayer.timeMillis > nowMillis) {
+        nextPrayer.timeMillis
+    } else {
+        nextPrayer.timeMillis + 86_400_000L
+    }
+    val prevPrayerMs = prayers.filter { it.timeMillis <= nowMillis }
+        .maxByOrNull { it.timeMillis }?.timeMillis
+        ?: (prayers.last().timeMillis - 86_400_000L)
+    val dayProgress = if (effectiveNextMs > prevPrayerMs) {
+        ((nowMillis - prevPrayerMs).toFloat() / (effectiveNextMs - prevPrayerMs).toFloat())
+            .coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val animatedDayProgress by animateFloatAsState(
+        targetValue = dayProgress,
+        animationSpec = tween(900, easing = IlhamMotion.EmphasizedEasing),
+        label = "day_progress"
+    )
+
     val adhanStates = remember(todayKey) {
         mutableStateMapOf<String, Boolean>().apply {
             prayers.forEach { put(it.key, prefs.isAdhanEnabled(it.key)) }
@@ -141,7 +176,7 @@ fun HomeScreen(
 
     if (showQibla) {
         // Qibla follows the same effective location as the prayer times.
-        val qiblaLocation = PrayerTimesCalculator.CityLocation(
+        val qiblaLocation = CityLocation(
             id = resolvedLocation.cityId,
             nameAr = city.nameAr,
             nameEn = city.nameEn,
@@ -177,7 +212,13 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IlhamRosette(
+                            modifier = Modifier.size(38.dp),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = if (isArabic) "إلهام" else "Ilham",
                             style = MaterialTheme.typography.headlineSmall,
@@ -198,11 +239,11 @@ fun HomeScreen(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
+                        }
                     }
-                    OutlinedButton(
+                    Button(
                         onClick = { showQibla = true },
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.dp, IlhamColors.GoldAntique.copy(alpha = 0.6f))
+                        shape = RoundedCornerShape(50)
                     ) {
                         Icon(Icons.Rounded.Explore, contentDescription = null)
                         Text(if (isArabic) " القبلة" else " Qibla")
@@ -212,43 +253,56 @@ fun HomeScreen(
 
             item {
                 IlhamHeroCard {
-                    Text(
-                        text = if (isArabic) "الصلاة القادمة" else "Next Prayer",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = IlhamColors.GoldLight.copy(alpha = 0.92f)
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = if (isArabic) nextPrayer.nameAr else nextPrayer.nameEn,
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
+                        Column {
+                            Text(
+                                text = if (isArabic) "الصلاة القادمة" else "Next Prayer",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = IlhamColors.GoldLight.copy(alpha = 0.9f)
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = if (isArabic) nextPrayer.nameAr else nextPrayer.nameEn,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = Color.White
+                            )
+                        }
                         Text(
                             text = nextPrayer.formatted,
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Monospace),
                             color = IlhamColors.GoldLight
                         )
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color.White.copy(alpha = 0.12f)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(Color.White.copy(alpha = 0.14f))
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = (if (isArabic) "المتبقي: " else "In: ") +
-                                PrayerTimesCalculator.formatCountdown(nextPrayer.timeMillis, nowMillis),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = IlhamColors.GoldLight,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
+                        Column {
+                            Text(
+                                text = if (isArabic) "المتبقي" else "Remaining",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.62f)
+                            )
+                            Text(
+                                text = PrayerTimesCalculator.formatCountdown(nextPrayer.timeMillis, nowMillis),
+                                style = MaterialTheme.typography.displayMedium.copy(fontFamily = FontFamily.Monospace),
+                                color = IlhamColors.GoldLight
+                            )
+                        }
+                        IlhamDayProgressRing(progress = animatedDayProgress)
                     }
                 }
             }
@@ -258,7 +312,7 @@ fun HomeScreen(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     singleLine = true,
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     placeholder = {
@@ -326,35 +380,88 @@ fun HomeScreen(
                         label = "prayer_row_bg"
                     )
 
+                    val isPast = !prayer.isNext && prayer.timeMillis <= nowMillis
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         border = if (prayer.isNext) {
                             BorderStroke(1.2.dp, IlhamColors.GoldAntique)
                         } else {
-                            BorderStroke(0.6.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                            BorderStroke(
+                                0.6.dp,
+                                MaterialTheme.colorScheme.outline.copy(alpha = if (isPast) 0.25f else 0.45f)
+                            )
                         },
                         colors = CardDefaults.cardColors(containerColor = cardColor)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                .padding(horizontal = 18.dp, vertical = 12.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
-                                Text(
-                                    text = if (isArabic) prayer.nameAr else prayer.nameEn,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = if (prayer.isNext) FontWeight.Bold else FontWeight.SemiBold
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = if (isArabic) prayer.nameAr else prayer.nameEn,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = if (prayer.isNext) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = if (isPast) {
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        }
+                                    )
+                                    if (prayer.isNext) {
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = IlhamColors.GoldContainer
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                IlhamKhatamStar(
+                                                    modifier = Modifier.size(10.dp),
+                                                    color = IlhamColors.GoldMuted
+                                                )
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text(
+                                                    text = if (isArabic) "القادمة" else "Next",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = IlhamColors.OnGoldContainer
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = prayer.formatted,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.primary
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                                    fontWeight = if (prayer.isNext) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (isPast) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    }
                                 )
                             }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (isPast) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = IlhamColors.EmeraldSoft.copy(alpha = 0.85f),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                }
                             if (prayer.key != "sunrise") {
                                 IconButton(
                                     onClick = {
@@ -378,6 +485,7 @@ fun HomeScreen(
                                         }
                                     )
                                 }
+                            }
                             }
                         }
                     }
