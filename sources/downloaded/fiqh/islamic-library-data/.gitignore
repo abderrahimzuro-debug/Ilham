@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Data files (committed separately after generation)
+# Uncomment below to exclude data from commits:
+# data/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Dedup report (generated file)
+data/dedup_report.json
+
+# Cloudflare R2 credentials for scripts/sync_r2.py
+.r2.env
+
+# QUL downloads (sign-in only); inputs to the edition build scripts
+raw/qul/
+
+# QPC font sets and their zipped parts (fonts go to R2 only, never to git)
+raw/qpc_fonts/
+raw/qpc_packs/
+
+# Warsh quality gate downloads: KFGQPC font and data, page images (never committed)
+raw/warsh/
+
+# Warsh pack (layout + font zip and its manifest) built for the app's R2 upload
+raw/warsh_packs/
