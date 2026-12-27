@@ -31,8 +31,12 @@ fun SettingsScreen(
     methodId: String,
     cityId: String,
     reciterId: String,
+    hanafiAsr: Boolean,
+    minuteOffset: Int,
     onToggleLanguage: () -> Unit,
     onToggleTheme: () -> Unit,
+    onToggleHanafiAsr: () -> Unit,
+    onMinuteOffsetChanged: (Int) -> Unit,
     onMethodChanged: (String) -> Unit,
     onCityChanged: (String) -> Unit,
     onReciterChanged: (String) -> Unit
@@ -101,6 +105,69 @@ fun SettingsScreen(
                         checked = darkTheme,
                         onCheckedChange = { onToggleTheme() }
                     )
+                }
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isArabic) "مذهب وقت العصر (حنفي)" else "Hanafi Asr Method",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = if (isArabic) {
+                                if (hanafiAsr) "حنفي (ظل المثلين)" else "الجمهور (ظل المثل)"
+                            } else {
+                                if (hanafiAsr) "Hanafi (2x shadow)" else "Standard (1x shadow)"
+                            },
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    Switch(
+                        checked = hanafiAsr,
+                        onCheckedChange = { onToggleHanafiAsr() }
+                    )
+                }
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = if (isArabic) "ضبط دقيق للمواقيت" else "Fine-Tune Prayer Times",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = "${if (minuteOffset >= 0) "+" else ""}$minuteOffset min",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { onMinuteOffsetChanged((minuteOffset - 1).coerceAtLeast(-15)) }) {
+                            Text("-1")
+                        }
+                        OutlinedButton(onClick = { onMinuteOffsetChanged((minuteOffset + 1).coerceAtMost(15)) }) {
+                            Text("+1")
+                        }
+                    }
                 }
             }
         }

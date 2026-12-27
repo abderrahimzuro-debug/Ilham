@@ -1,5 +1,6 @@
 package com.ilham.app.ui.screens
 
+import android.content.Intent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,15 +14,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,11 +42,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ilham.app.adhan.AdhanScheduler
+import com.ilham.app.data.HijriDateHelper
 import com.ilham.app.data.IlhamPreferences
 import com.ilham.app.data.IlhamSampleRepository
 import com.ilham.app.data.IlhamSearchEngine
 import com.ilham.app.data.PrayerTimesCalculator
 import kotlinx.coroutines.delay
+import java.util.Calendar
 
 @Composable
 fun HomeScreen(
@@ -50,11 +56,14 @@ fun HomeScreen(
     prefs: IlhamPreferences,
     methodId: String,
     cityId: String,
+    hanafiAsr: Boolean,
+    minuteOffset: Int,
     onNavigate: (String) -> Unit
 ) {
     val context = LocalContext.current
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var searchQuery by remember { mutableStateOf("") }
+    var showQibla by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -64,11 +73,18 @@ fun HomeScreen(
     }
 
     val city = remember(cityId) { PrayerTimesCalculator.cityById(cityId) }
-    val prayers = remember(methodId, cityId, nowMillis / 60_000L) {
+    val hijriDate = remember(isArabic) { HijriDateHelper.formatToday(isArabic) }
+    val dayOfYear = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
+    val dailyAyah = IlhamSampleRepository.dailyAyahs[dayOfYear % IlhamSampleRepository.dailyAyahs.size]
+    val dailyHadith = IlhamSampleRepository.authenticHadiths[dayOfYear % IlhamSampleRepository.authenticHadiths.size]
+
+    val prayers = remember(methodId, cityId, hanafiAsr, minuteOffset, nowMillis / 60_000L) {
         PrayerTimesCalculator.calculateToday(
             latitude = city.latitude,
             longitude = city.longitude,
             methodId = methodId,
+            hanafiAsr = hanafiAsr,
+            minuteOffset = minuteOffset,
             nowMillis = nowMillis
         )
     }
@@ -90,6 +106,22 @@ fun HomeScreen(
         IlhamSearchEngine.search(searchQuery, isArabic)
     }
 
+    if (showQibla) {
+        QiblaDialog(
+            isArabic = isArabic,
+            city = city,
+            onDismiss = { showQibla = false }
+        )
+    }
+
+    fun shareText(text: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        context.startActivity(Intent.createChooser(intent, null))
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -97,15 +129,27 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text(
-                text = if (isArabic) "إلهام" else "Ilham",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = if (isArabic) "مواقيت الصلاة • ${city.nameAr}" else "Prayer Times • ${city.nameEn}",
-                style = MaterialTheme.typography.bodyMedium
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = if (isArabic) "إلهام" else "Ilham",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "$hijriDate • ${if (isArabic) city.nameAr else city.nameEn}",
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+                OutlinedButton(onClick = { showQibla = true }) {
+                    Icon(Icons.Rounded.Explore, contentDescription = null)
+                    Text(if (isArabic) " القبلة" else " Qibla")
+                }
+            }
         }
 
         item {
@@ -256,7 +300,59 @@ fun HomeScreen(
             }
 
             item {
-                Spacer(modifier = Modifier.height(6.dp))
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isArabic) "آية اليوم — ${dailyAyah.surahNameAr} (${dailyAyah.ayahNumber})"
+                                else "Ayah of the Day — ${dailyAyah.surahNameAr} (${dailyAyah.ayahNumber})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                            IconButton(onClick = { shareText("${dailyAyah.textArabic}\n[${dailyAyah.surahNameAr}: ${dailyAyah.ayahNumber}]") }) {
+                                Icon(Icons.Rounded.Share, contentDescription = null)
+                            }
+                        }
+                        Text(text = dailyAyah.textArabic, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+
+            item {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isArabic) "حديث اليوم — ${dailyHadith.sourceBook}"
+                                else "Hadith of the Day — ${dailyHadith.sourceBook}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                            IconButton(onClick = { shareText("${dailyHadith.textArabic}\n[${dailyHadith.sourceBook}]") }) {
+                                Icon(Icons.Rounded.Share, contentDescription = null)
+                            }
+                        }
+                        Text(text = dailyHadith.textArabic, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(4.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

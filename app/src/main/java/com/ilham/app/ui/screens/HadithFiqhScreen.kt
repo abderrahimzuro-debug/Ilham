@@ -1,19 +1,28 @@
 package com.ilham.app.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Tab
@@ -25,20 +34,41 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.ilham.app.data.IlhamSampleRepository
 import com.ilham.app.data.IlhamSearchEngine
+import java.util.Locale
 
 @Composable
 fun HadithFiqhScreen(isArabic: Boolean) {
+    val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedBook by remember { mutableStateOf("الكل") }
     var expandedFiqhId by remember { mutableStateOf<Int?>(null) }
 
+    var zakatCashInput by remember { mutableStateOf("") }
+    var zakatNisabInput by remember { mutableStateOf("") }
+
     val tabs = if (isArabic) listOf("الأحاديث الصحيحة", "أحكام الشريعة") else listOf("Authentic Hadith", "Sharia Rulings")
     val books = listOf("الكل", "صحيح البخاري", "صحيح مسلم")
+
+    fun copyText(text: String) {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        cm.setPrimaryClip(ClipData.newPlainText("hadith", text))
+    }
+
+    fun shareText(text: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        context.startActivity(Intent.createChooser(intent, null))
+    }
 
     val filteredHadiths = remember(searchQuery, selectedBook) {
         val q = IlhamSearchEngine.normalizeArabic(searchQuery)
@@ -112,11 +142,25 @@ fun HadithFiqhScreen(isArabic: Boolean) {
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text(
-                                text = "${hadith.sourceBook} — ${hadith.chapter}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${hadith.sourceBook} — ${hadith.chapter}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                                Row {
+                                    IconButton(onClick = { copyText("${hadith.textArabic}\n[${hadith.sourceBook}]") }) {
+                                        Icon(Icons.Rounded.ContentCopy, contentDescription = null)
+                                    }
+                                    IconButton(onClick = { shareText("${hadith.textArabic}\n[${hadith.sourceBook} — ${hadith.chapter}]") }) {
+                                        Icon(Icons.Rounded.Share, contentDescription = null)
+                                    }
+                                }
+                            }
                             Text(
                                 text = hadith.textArabic,
                                 style = MaterialTheme.typography.bodyMedium
@@ -125,6 +169,50 @@ fun HadithFiqhScreen(isArabic: Boolean) {
                     }
                 }
             } else {
+                item {
+                    val cash = zakatCashInput.toDoubleOrNull() ?: 0.0
+                    val nisab = zakatNisabInput.toDoubleOrNull() ?: 0.0
+                    val due = if (cash > 0.0 && (nisab <= 0.0 || cash >= nisab)) cash * 0.025 else 0.0
+
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = if (isArabic) "حاسبة الزكاة (2.5%)" else "Zakat Calculator (2.5%)",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            OutlinedTextField(
+                                value = zakatCashInput,
+                                onValueChange = { zakatCashInput = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                label = { Text(if (isArabic) "إجمالي المال المدخر" else "Total savings") }
+                            )
+                            OutlinedTextField(
+                                value = zakatNisabInput,
+                                onValueChange = { zakatNisabInput = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                label = { Text(if (isArabic) "النصاب الحالي (اختياري)" else "Current Nisab (optional)") }
+                            )
+                            Text(
+                                text = if (isArabic) {
+                                    "مقدار الزكاة المستحقة: ${String.format(Locale.US, "%.2f", due)}"
+                                } else {
+                                    "Zakat Due: ${String.format(Locale.US, "%.2f", due)}"
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                    }
+                }
+
                 items(filteredFiqh, key = { it.id }) { topic ->
                     val expanded = expandedFiqhId == topic.id
                     val details = if (isArabic) topic.detailsAr else topic.detailsEn

@@ -1,9 +1,13 @@
 package com.ilham.app
 
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoStories
@@ -17,7 +21,9 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,12 +71,24 @@ fun IlhamApp() {
     val context = LocalContext.current
     val prefs = remember { IlhamPreferences(context) }
 
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { }
+
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     // Multilingual applies to UI/settings only, never to Mushaf or Hadith Arabic texts.
     var uiLanguage by remember { mutableStateOf(prefs.uiLanguage) }
     var darkTheme by remember { mutableStateOf(prefs.darkTheme) }
     var methodId by remember { mutableStateOf(prefs.calculationMethodId) }
     var cityId by remember { mutableStateOf(prefs.cityId) }
     var reciterId by remember { mutableStateOf(prefs.reciterId) }
+    var hanafiAsr by remember { mutableStateOf(prefs.hanafiAsr) }
+    var minuteOffset by remember { mutableIntStateOf(prefs.prayerMinuteOffset) }
 
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -120,6 +138,8 @@ fun IlhamApp() {
                         prefs = prefs,
                         methodId = methodId,
                         cityId = cityId,
+                        hanafiAsr = hanafiAsr,
+                        minuteOffset = minuteOffset,
                         onNavigate = { target -> navigateToTab(target) }
                     )
                 }
@@ -146,6 +166,8 @@ fun IlhamApp() {
                         methodId = methodId,
                         cityId = cityId,
                         reciterId = reciterId,
+                        hanafiAsr = hanafiAsr,
+                        minuteOffset = minuteOffset,
                         onToggleLanguage = {
                             val next = if (uiLanguage == "ar") "en" else "ar"
                             uiLanguage = next
@@ -155,6 +177,15 @@ fun IlhamApp() {
                             val next = !darkTheme
                             darkTheme = next
                             prefs.darkTheme = next
+                        },
+                        onToggleHanafiAsr = {
+                            val next = !hanafiAsr
+                            hanafiAsr = next
+                            prefs.hanafiAsr = next
+                        },
+                        onMinuteOffsetChanged = { next ->
+                            minuteOffset = next
+                            prefs.prayerMinuteOffset = next
                         },
                         onMethodChanged = { next ->
                             methodId = next
