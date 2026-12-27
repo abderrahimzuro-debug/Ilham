@@ -176,7 +176,7 @@ fun HomeScreen(
 
     if (showQibla) {
         // Qibla follows the same effective location as the prayer times.
-        val qiblaLocation = PrayerTimesCalculator.CityLocation(
+        val qiblaLocation = CityLocation(
             id = resolvedLocation.cityId,
             nameAr = city.nameAr,
             nameEn = city.nameEn,
