@@ -1,0 +1,85 @@
+package com.ilham.app.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class IlhamPreferences(context: Context) {
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences("ilham_prefs", Context.MODE_PRIVATE)
+
+    private fun todayKey(): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    var uiLanguage: String
+        get() = prefs.getString("ui_language", "ar") ?: "ar"
+        set(value) = prefs.edit().putString("ui_language", value).apply()
+
+    var darkTheme: Boolean
+        get() = prefs.getBoolean("dark_theme", false)
+        set(value) = prefs.edit().putBoolean("dark_theme", value).apply()
+
+    var calculationMethodId: String
+        get() = prefs.getString("calc_method", "MWL") ?: "MWL"
+        set(value) = prefs.edit().putString("calc_method", value).apply()
+
+    var memorizationRepeatCount: Int
+        get() = prefs.getInt("mem_repeat_count", 3)
+        set(value) = prefs.edit().putInt("mem_repeat_count", value.coerceIn(1, 10)).apply()
+
+    var lastSurahNumber: Int
+        get() = prefs.getInt("last_surah_number", 1)
+        set(value) = prefs.edit().putInt("last_surah_number", value.coerceIn(1, 114)).apply()
+
+    fun isAdhanEnabled(prayerKey: String): Boolean =
+        prefs.getBoolean("adhan_enabled_$prayerKey", prayerKey != "sunrise")
+
+    fun setAdhanEnabled(prayerKey: String, enabled: Boolean) {
+        prefs.edit().putBoolean("adhan_enabled_$prayerKey", enabled).apply()
+    }
+
+    private fun ensureDailyReset() {
+        val today = todayKey()
+        val lastDate = prefs.getString("daily_reset_date", null)
+        if (lastDate != today) {
+            val editor = prefs.edit()
+            editor.putString("daily_reset_date", today)
+            prefs.all.keys
+                .filter { it.startsWith("dhikr_count_") }
+                .forEach { editor.remove(it) }
+            editor.putBoolean("challenge_daily_done", false)
+            editor.apply()
+        }
+    }
+
+    fun getDhikrCount(id: Int): Int {
+        ensureDailyReset()
+        return prefs.getInt("dhikr_count_$id", 0)
+    }
+
+    fun setDhikrCount(id: Int, count: Int) {
+        ensureDailyReset()
+        prefs.edit().putInt("dhikr_count_$id", count.coerceAtLeast(0)).apply()
+    }
+
+    fun isChallengeDone(challengeId: String): Boolean {
+        ensureDailyReset()
+        return prefs.getBoolean("challenge_${challengeId}_done", false)
+    }
+
+    fun setChallengeDone(challengeId: String, done: Boolean) {
+        ensureDailyReset()
+        val wasDone = prefs.getBoolean("challenge_${challengeId}_done", false)
+        val editor = prefs.edit().putBoolean("challenge_${challengeId}_done", done)
+        if (challengeId == "daily" && done && !wasDone) {
+            editor.putInt("daily_streak", prefs.getInt("daily_streak", 0) + 1)
+        } else if (challengeId == "daily" && !done && wasDone) {
+            editor.putInt("daily_streak", (prefs.getInt("daily_streak", 0) - 1).coerceAtLeast(0))
+        }
+        editor.apply()
+    }
+
+    fun getDailyStreak(): Int = prefs.getInt("daily_streak", 0)
+}
