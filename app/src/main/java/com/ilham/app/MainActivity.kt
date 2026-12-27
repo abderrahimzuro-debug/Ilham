@@ -44,16 +44,21 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ilham.app.data.IlhamPreferences
+import com.ilham.app.i18n.IlhamLanguageRegistry
 import com.ilham.app.ui.components.IlhamSplashOverlay
 import com.ilham.app.ui.screens.AzkarScreen
 import com.ilham.app.ui.screens.HadithFiqhScreen
 import com.ilham.app.ui.screens.HomeScreen
+import com.ilham.app.ui.screens.PrayerGuideScreen
 import com.ilham.app.ui.screens.QuranScreen
 import com.ilham.app.ui.screens.SettingsScreen
 import com.ilham.app.ui.screens.SmartChallengesScreen
 import com.ilham.app.ui.theme.IlhamColors
 import com.ilham.app.ui.theme.IlhamMotion
 import com.ilham.app.ui.theme.IlhamTheme
+import com.ilham.app.update.AppUpdateInfo
+import com.ilham.app.update.IlhamUpdatePromptDialog
+import com.ilham.app.update.InAppUpdateManager
 
 sealed class IlhamRoute(
     val route: String,
@@ -87,12 +92,6 @@ fun IlhamApp() {
         contract = ActivityResultContracts.RequestPermission()
     ) { }
 
-    LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
-
     // Multilingual applies to UI/settings only, never to Mushaf or Hadith Arabic texts.
     var uiLanguage by remember { mutableStateOf(prefs.uiLanguage) }
     var darkTheme by remember { mutableStateOf(prefs.darkTheme) }
@@ -102,6 +101,19 @@ fun IlhamApp() {
     var hanafiAsr by remember { mutableStateOf(prefs.hanafiAsr) }
     var minuteOffset by remember { mutableIntStateOf(prefs.prayerMinuteOffset) }
     var showSplash by remember { mutableStateOf(true) }
+    var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+
+    val uiStrings = remember(uiLanguage) { IlhamLanguageRegistry.stringsFor(uiLanguage) }
+
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val update = InAppUpdateManager.checkForUpdate(context)
+        if (update != null && update.isNewer) {
+            availableUpdate = update
+        }
+    }
 
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -115,9 +127,17 @@ fun IlhamApp() {
         IlhamRoute.Settings
     )
 
+    fun tabLabel(tab: IlhamRoute): String = when (tab) {
+        IlhamRoute.Home -> uiStrings.home
+        IlhamRoute.Quran -> uiStrings.quran
+        IlhamRoute.Hadith -> uiStrings.hadith
+        IlhamRoute.Azkar -> uiStrings.azkar
+        IlhamRoute.Settings -> uiStrings.settings
+    }
+
     fun navigateToTab(route: String) {
-        if (route == "challenges") {
-            navController.navigate("challenges")
+        if (route == "challenges" || route == "prayer_guide") {
+            navController.navigate(route)
             return
         }
         navController.navigate(route) {
@@ -142,7 +162,7 @@ fun IlhamApp() {
                                 selected = currentRoute == tab.route,
                                 onClick = { navigateToTab(tab.route) },
                                 icon = { Icon(tab.icon, contentDescription = null) },
-                                label = { Text(if (uiLanguage == "ar") tab.labelAr else tab.labelEn) },
+                                label = { Text(tabLabel(tab)) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = if (darkTheme) IlhamColors.EmeraldDeep else IlhamColors.EmeraldPrimary,
                                     selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -180,6 +200,9 @@ fun IlhamApp() {
                             onBack = { navController.popBackStack() }
                         )
                     }
+                    composable("prayer_guide") {
+                        PrayerGuideScreen(isArabic = uiLanguage == "ar")
+                    }
                     composable(IlhamRoute.Quran.route) {
                         QuranScreen(
                             isArabic = uiLanguage == "ar",
@@ -205,6 +228,12 @@ fun IlhamApp() {
                             reciterId = reciterId,
                             hanafiAsr = hanafiAsr,
                             minuteOffset = minuteOffset,
+                            selectedLanguageCode = uiLanguage,
+                            onLanguageSelected = { code ->
+                                uiLanguage = code
+                                prefs.uiLanguage = code
+                            },
+                            onOpenPrayerGuide = { navigateToTab("prayer_guide") },
                             onToggleLanguage = {
                                 val next = if (uiLanguage == "ar") "en" else "ar"
                                 uiLanguage = next
@@ -239,6 +268,21 @@ fun IlhamApp() {
                         )
                     }
                 }
+            }
+
+            availableUpdate?.let { update ->
+                IlhamUpdatePromptDialog(
+                    updateInfo = update,
+                    isArabic = uiLanguage == "ar",
+                    onApproveDownload = {
+                        availableUpdate = null
+                        InAppUpdateManager.openDownloadUrl(context, update.downloadUrl)
+                    },
+                    onDismissLater = {
+                        InAppUpdateManager.dismissVersion(context, update.latestVersion)
+                        availableUpdate = null
+                    }
+                )
             }
 
             IlhamSplashOverlay(
