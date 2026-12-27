@@ -121,21 +121,24 @@ object TasmeeEngine {
         for (token in spokenTokens) {
             if (pos >= mutable.size) break
 
-            // 1. Check self-correction of the previous word if it was marked ERROR or UNCERTAIN.
+            // 1. Compare against the expected current word first. Giving the
+            // previous word priority would mis-consume a token intended for the
+            // current word whenever the two are similar or repeated.
+            val currentSim = similarity(token, mutable[pos].normalized)
+            if (currentSim >= sensitivity.threshold) {
+                mutable[pos] = mutable[pos].copy(state = TasmeeWordState.CORRECT)
+                pos += 1
+                continue
+            }
+
+            // 2. Self-correction: the reciter repeats the previous word, which
+            // was left ERROR or UNCERTAIN, instead of the current word.
             if (pos > 0 && (mutable[pos - 1].state == TasmeeWordState.ERROR || mutable[pos - 1].state == TasmeeWordState.UNCERTAIN)) {
                 val prevSim = similarity(token, mutable[pos - 1].normalized)
                 if (prevSim >= sensitivity.threshold) {
                     mutable[pos - 1] = mutable[pos - 1].copy(state = TasmeeWordState.CORRECT)
                     continue
                 }
-            }
-
-            // 2. Compare against the expected current word.
-            val currentSim = similarity(token, mutable[pos].normalized)
-            if (currentSim >= sensitivity.threshold) {
-                mutable[pos] = mutable[pos].copy(state = TasmeeWordState.CORRECT)
-                pos += 1
-                continue
             }
 
             // 3. Look ahead up to 2 words in case the reciter skipped a word.

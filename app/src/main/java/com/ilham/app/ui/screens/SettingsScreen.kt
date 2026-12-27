@@ -345,6 +345,21 @@ fun SettingsScreen(
                                 Text(if (isArabic) "إيقاف" else "Stop")
                             }
                         }
+                        if (!AdhanScheduler.canScheduleExactAlarms(context)) {
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                            Text(
+                                text = if (isArabic) {
+                                    "إذن المنبّهات الدقيقة غير مفعّل: قد يتأخر الأذان عن وقته بسبب توفير الطاقة. فعّله من إعدادات النظام."
+                                } else {
+                                    "Exact alarm permission is off: the adhan may be delayed by battery optimization. Enable it in system Settings."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            OutlinedButton(onClick = { AdhanScheduler.openExactAlarmSettings(context) }) {
+                                Text(if (isArabic) "فتح إعدادات المنبّهات الدقيقة" else "Open Exact Alarm Settings")
+                            }
+                        }
                     }
                 }
             }

@@ -104,18 +104,14 @@ class TasmeeRecognizer(
                 }
 
                 override fun onPartialResults(partialResults: Bundle?) {
+                    // Partials are interim hypotheses the recognizer may revise;
+                    // send the full interim text for live display only. Scoring
+                    // must happen exactly once, on the final result.
                     val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     val fullPartial = matches?.firstOrNull().orEmpty()
                     if (fullPartial.isNotBlank() && fullPartial != lastPartialText) {
-                        val newPart = if (fullPartial.startsWith(lastPartialText)) {
-                            fullPartial.removePrefix(lastPartialText).trim()
-                        } else {
-                            fullPartial
-                        }
                         lastPartialText = fullPartial
-                        if (newPart.isNotBlank()) {
-                            onResult(newPart, false)
-                        }
+                        onResult(fullPartial, false)
                     }
                 }
 

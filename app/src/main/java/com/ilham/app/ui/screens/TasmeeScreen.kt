@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,19 +91,28 @@ fun TasmeeScreen(
     var lastHeard by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
+    // The recognizer is created once, so always read the latest composition
+    // state through updated-state holders instead of captured values.
+    val currentWords by rememberUpdatedState(words)
+    val currentCursor by rememberUpdatedState(cursor)
+    val currentSensitivity by rememberUpdatedState(sensitivity)
+
     val recognizer = remember {
         TasmeeRecognizer(
             context = context,
-            onResult = { spoken, _ ->
+            onResult = { spoken, isFinal ->
                 lastHeard = spoken
-                val (updated, nextCursor) = TasmeeEngine.applySpokenText(
-                    words = words,
-                    cursor = cursor,
-                    spokenText = spoken,
-                    sensitivity = sensitivity
-                )
-                words = updated
-                cursor = nextCursor
+                // Partials are display-only; score the final result exactly once.
+                if (isFinal) {
+                    val (updated, nextCursor) = TasmeeEngine.applySpokenText(
+                        words = currentWords,
+                        cursor = currentCursor,
+                        spokenText = spoken,
+                        sensitivity = currentSensitivity
+                    )
+                    words = updated
+                    cursor = nextCursor
+                }
             },
             onErrorMessage = { msg -> errorMsg = msg },
             onListeningChanged = { listening -> isListening = listening }
@@ -254,6 +264,15 @@ fun TasmeeScreen(
                             fontWeight = FontWeight.Bold
                         )
                     }
+                    Text(
+                        text = if (isArabic) {
+                            "هذه النسبة تقارن النصّ المسموع بالنصّ القرآني فقط؛ لا تقيّم التجويد أو مخارج الحروف ولا تضمن صحّة التلاوة."
+                        } else {
+                            "This score only matches the recognized transcript against the Quran text; it does not assess Tajweed or articulation and does not guarantee recitation accuracy."
+                        },
+                        color = Color.White.copy(alpha = 0.75f),
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
 

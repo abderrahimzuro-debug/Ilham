@@ -43,6 +43,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.ilham.app.adhan.AdhanScheduler
 import com.ilham.app.data.IlhamPreferences
 import com.ilham.app.i18n.IlhamLanguageRegistry
 import com.ilham.app.ui.components.IlhamSplashOverlay
@@ -106,6 +107,9 @@ fun IlhamApp() {
     val uiStrings = remember(uiLanguage) { IlhamLanguageRegistry.stringsFor(uiLanguage) }
 
     LaunchedEffect(Unit) {
+        // (Re)arm today's remaining adhan alarms on every launch; PendingIntent
+        // identities are stable, so this replaces rather than duplicates alarms.
+        AdhanScheduler.scheduleAllUpcoming(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -248,18 +252,22 @@ fun IlhamApp() {
                                 val next = !hanafiAsr
                                 hanafiAsr = next
                                 prefs.hanafiAsr = next
+                                AdhanScheduler.scheduleAllUpcoming(context)
                             },
                             onMinuteOffsetChanged = { next ->
                                 minuteOffset = next
                                 prefs.prayerMinuteOffset = next
+                                AdhanScheduler.scheduleAllUpcoming(context)
                             },
                             onMethodChanged = { next ->
                                 methodId = next
                                 prefs.calculationMethodId = next
+                                AdhanScheduler.scheduleAllUpcoming(context)
                             },
                             onCityChanged = { next ->
                                 cityId = next
                                 prefs.cityId = next
+                                AdhanScheduler.scheduleAllUpcoming(context)
                             },
                             onReciterChanged = { next ->
                                 reciterId = next

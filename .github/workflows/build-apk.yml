@@ -23,6 +23,21 @@ jobs:
         with:
           gradle-version: 8.9
 
+      - name: Run unit tests
+        run: gradle testDebugUnitTest --no-daemon
+
+      - name: Run Android Lint
+        continue-on-error: true
+        run: gradle lintDebug --no-daemon
+
+      - name: Upload Lint report
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ilham-lint-report
+          path: app/build/reports/lint-results-debug.*
+
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
 
