@@ -1,16 +1,13 @@
 package com.ilham.app.ui.components
 
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -24,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,156 +33,190 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ilham.app.ui.theme.IlhamColors
 import com.ilham.app.ui.theme.IlhamGradients
 import com.ilham.app.ui.theme.IlhamMotion
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
+import kotlinx.coroutines.launch
 
 /**
- * Animated launch splash overlay with an emerald night gradient,
- * rotating geometric Islamic 8-point star, and gold wordmark.
+ * Launch splash: a single choreographed 1.4s entrance — the khatam lattice
+ * breathes in, the rosette medallion settles while its gold ring draws
+ * itself, then the wordmark rises over an expanding gold hairline.
+ * No perpetual rotation. Honors the system animator-duration setting
+ * (reduced motion snaps straight to the final frame).
  */
 @Composable
 fun IlhamSplashOverlay(
     visible: Boolean,
     onFinished: () -> Unit
 ) {
-    val emblemScale = remember { Animatable(0.76f) }
-    val contentAlpha = remember { Animatable(0f) }
+    val context = LocalContext.current
+    val reducedMotion = remember {
+        Settings.Global.getInt(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1
+        ) == 0
+    }
 
-    val infinite = rememberInfiniteTransition(label = "ilham_splash_star")
-    val starRotation by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 16000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "star_rotation"
-    )
-    val glowPulse by infinite.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glow_pulse"
-    )
+    val latticeAlpha = remember { Animatable(0f) }
+    val latticeScale = remember { Animatable(1.07f) }
+    val emblemScale = remember { Animatable(0.72f) }
+    val emblemAlpha = remember { Animatable(0f) }
+    val emblemRotation = remember { Animatable(-7f) }
+    val ringProgress = remember { Animatable(0f) }
+    val nameProgress = remember { Animatable(0f) }
+    val hairlineProgress = remember { Animatable(0f) }
+    val taglineAlpha = remember { Animatable(0f) }
 
     LaunchedEffect(visible) {
-        if (visible) {
-            emblemScale.animateTo(
-                targetValue = 1.0f,
-                animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing)
-            )
-            contentAlpha.animateTo(
-                targetValue = 1.0f,
-                animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing)
-            )
-            delay(IlhamMotion.SplashDurationMs.toLong())
+        if (!visible) return@LaunchedEffect
+        if (reducedMotion) {
+            latticeAlpha.snapTo(1f)
+            latticeScale.snapTo(1f)
+            emblemScale.snapTo(1f)
+            emblemAlpha.snapTo(1f)
+            emblemRotation.snapTo(0f)
+            ringProgress.snapTo(1f)
+            nameProgress.snapTo(1f)
+            hairlineProgress.snapTo(1f)
+            taglineAlpha.snapTo(1f)
+            delay(300)
             onFinished()
+            return@LaunchedEffect
         }
+        coroutineScope {
+            launch { latticeAlpha.animateTo(1f, tween(1100, easing = IlhamMotion.EmphasizedDecelerateEasing)) }
+            launch { latticeScale.animateTo(1f, tween(2600, easing = LinearEasing)) }
+            launch { emblemAlpha.animateTo(1f, tween(420, easing = IlhamMotion.EmphasizedEasing, delayMillis = 60)) }
+            launch { emblemScale.animateTo(1f, tween(640, easing = IlhamMotion.EmphasizedEasing, delayMillis = 60)) }
+            launch { emblemRotation.animateTo(0f, tween(640, easing = IlhamMotion.EmphasizedEasing, delayMillis = 60)) }
+            launch { ringProgress.animateTo(1f, tween(760, easing = IlhamMotion.EmphasizedDecelerateEasing, delayMillis = 140)) }
+            launch { nameProgress.animateTo(1f, tween(540, easing = IlhamMotion.EmphasizedEasing, delayMillis = 240)) }
+            launch { hairlineProgress.animateTo(1f, tween(480, easing = IlhamMotion.EmphasizedEasing, delayMillis = 430)) }
+            launch { taglineAlpha.animateTo(1f, tween(520, easing = IlhamMotion.EmphasizedEasing, delayMillis = 540)) }
+        }
+        delay(320)
+        onFinished()
     }
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(220)),
-        exit = fadeOut(tween(420))
+        enter = fadeIn(tween(200)),
+        exit = fadeOut(tween(300, easing = IlhamMotion.EmphasizedEasing)) +
+            scaleOut(tween(300, easing = IlhamMotion.EmphasizedEasing), transformOrigin = TransformOrigin.Center)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(IlhamGradients.splashBackground),
-            contentAlignment = Alignment.Center
+                .background(IlhamGradients.splashBackground)
         ) {
+            // Breathing khatam lattice backdrop
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = latticeScale.value
+                        scaleY = latticeScale.value
+                        alpha = latticeAlpha.value
+                    }
+            ) {
+                IlhamStarLattice(
+                    modifier = Modifier.fillMaxSize(),
+                    color = IlhamColors.GoldLight.copy(alpha = 0.13f),
+                    starRadius = 30.dp,
+                    strokeWidth = 1.dp
+                )
+            }
+
+            // Soft golden glow behind the emblem
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val glowCenter = Offset(size.width / 2f, size.height * 0.40f)
+                val glowRadius = size.minDimension * 0.44f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            IlhamColors.GoldAntique.copy(alpha = 0.18f),
+                            Color.Transparent
+                        ),
+                        center = glowCenter,
+                        radius = glowRadius
+                    ),
+                    radius = glowRadius,
+                    center = glowCenter
+                )
+            }
+
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
-                modifier = Modifier.scale(emblemScale.value)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 32.dp)
             ) {
                 Box(
-                    modifier = Modifier.size(164.dp),
+                    modifier = Modifier.size(176.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val radius = size.minDimension / 2f
-                        val center = Offset(size.width / 2f, size.height / 2f)
-
-                        // Soft outer golden halo
-                        drawCircle(
-                            color = IlhamColors.GoldAntique.copy(alpha = 0.14f * glowPulse),
-                            radius = radius * 0.96f,
-                            center = center
-                        )
-                        drawCircle(
-                            color = IlhamColors.GoldAntique.copy(alpha = 0.45f),
-                            radius = radius * 0.82f,
-                            center = center,
-                            style = Stroke(width = 2.dp.toPx())
-                        )
-
-                        // Slowly rotating Islamic 8-point geometric star (Rub el Hizb)
-                        rotate(degrees = starRotation, pivot = center) {
-                            val half = radius * 0.56f
-                            drawRect(
-                                color = IlhamColors.GoldLight.copy(alpha = 0.9f),
-                                topLeft = Offset(center.x - half, center.y - half),
-                                size = androidx.compose.ui.geometry.Size(half * 2f, half * 2f),
-                                style = Stroke(width = 2.4.dp.toPx())
-                            )
-                            rotate(degrees = 45f, pivot = center) {
-                                drawRect(
-                                    color = IlhamColors.GoldAntique.copy(alpha = 0.9f),
-                                    topLeft = Offset(center.x - half, center.y - half),
-                                    size = androidx.compose.ui.geometry.Size(half * 2f, half * 2f),
-                                    style = Stroke(width = 2.4.dp.toPx())
-                                )
-                            }
-                        }
-
-                        // Inner core dot
-                        drawCircle(
-                            color = IlhamColors.GoldLight,
-                            radius = 7.dp.toPx(),
-                            center = center
-                        )
-                    }
+                    IlhamRosette(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = emblemScale.value
+                                scaleY = emblemScale.value
+                                rotationZ = emblemRotation.value
+                                alpha = emblemAlpha.value
+                            },
+                        color = IlhamColors.GoldLight,
+                        ringProgress = ringProgress.value
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(28.dp))
 
                 Text(
                     text = "إلهام",
-                    fontSize = 36.sp,
+                    fontSize = 42.sp,
                     fontWeight = FontWeight.Bold,
                     color = IlhamColors.GoldLight,
-                    modifier = Modifier.alpha(contentAlpha.value)
+                    modifier = Modifier
+                        .offset(y = 14.dp * (1f - nameProgress.value))
+                        .graphicsLayer { alpha = nameProgress.value }
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Box(
+                    modifier = Modifier
+                        .width(132.dp * hairlineProgress.value)
+                        .height(1.5.dp)
+                        .background(IlhamGradients.goldAccent, RoundedCornerShape(50))
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
                 Text(
                     text = "رفيقك للقرآن والذكر والصلاة",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.80f),
-                    modifier = Modifier.alpha(contentAlpha.value)
+                    color = Color.White.copy(alpha = 0.78f * taglineAlpha.value)
                 )
             }
         }
@@ -192,8 +224,9 @@ fun IlhamSplashOverlay(
 }
 
 /**
- * Hero card with deep emerald gradient and subtle gold rim — ideal for
- * the next-prayer countdown and active Surah playback banner.
+ * Hero card with deep emerald gradient, a faint khatam lattice, a rosette
+ * watermark bleeding off the end edge, and an inset gold frame — the
+ * signature surface for next-prayer, dhikr and playback heroes.
  */
 @Composable
 fun IlhamHeroCard(
@@ -203,16 +236,39 @@ fun IlhamHeroCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp)),
-        shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, IlhamColors.GoldAntique.copy(alpha = 0.40f)),
-        shadowElevation = 6.dp
+            .clip(RoundedCornerShape(28.dp)),
+        shape = RoundedCornerShape(28.dp),
+        border = BorderStroke(1.dp, IlhamColors.GoldAntique.copy(alpha = 0.38f)),
+        shadowElevation = 8.dp
     ) {
         Box(modifier = Modifier.background(IlhamGradients.emeraldHero)) {
+            IlhamStarLattice(
+                modifier = Modifier.matchParentSize(),
+                color = Color.White.copy(alpha = 0.07f),
+                starRadius = 24.dp,
+                strokeWidth = 1.dp
+            )
+            IlhamRosette(
+                modifier = Modifier
+                    .size(210.dp)
+                    .align(Alignment.CenterEnd)
+                    .offset(x = 68.dp),
+                color = IlhamColors.GoldLight.copy(alpha = 0.14f)
+            )
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val inset = 9.dp.toPx()
+                drawRoundRect(
+                    color = IlhamColors.GoldLight.copy(alpha = 0.20f),
+                    topLeft = Offset(inset, inset),
+                    size = Size(size.width - inset * 2f, size.height - inset * 2f),
+                    cornerRadius = CornerRadius(20.dp.toPx()),
+                    style = Stroke(width = 1.dp.toPx())
+                )
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp),
+                    .padding(22.dp),
                 content = content
             )
         }
@@ -229,24 +285,24 @@ fun IlhamSettingsGroupCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
-        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 18.dp, vertical = 14.dp),
             content = content
         )
     }
 }
 
 /**
- * Crisp section heading with a minimal antique-gold vertical accent bar.
+ * Section heading: gold khatam star bullet, bold title, fading hairline.
  */
 @Composable
 fun IlhamSectionHeader(
@@ -256,15 +312,12 @@ fun IlhamSectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 2.dp),
+            .padding(top = 10.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .width(4.dp)
-                .height(18.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(IlhamColors.GoldAntique)
+        IlhamKhatamStar(
+            modifier = Modifier.size(15.dp),
+            color = IlhamColors.GoldAntique
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
@@ -273,47 +326,53 @@ fun IlhamSectionHeader(
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary
         )
+        Spacer(modifier = Modifier.width(12.dp))
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
     }
 }
 
 /**
- * Delicate Islamic ornamental divider with a centered gold diamond motif.
+ * Delicate Islamic ornamental divider: edge-fading gold hairlines with a
+ * centered eight-pointed star.
  */
 @Composable
 fun IlhamOrnamentalDivider(
     modifier: Modifier = Modifier,
     color: Color = IlhamColors.GoldAntique.copy(alpha = 0.65f)
 ) {
-    Canvas(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(16.dp)
+            .height(18.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        val midY = size.height / 2f
-        val midX = size.width / 2f
-        val diamond = 5.dp.toPx()
-
-        drawLine(
-            color = color.copy(alpha = 0.45f),
-            start = Offset(0f, midY),
-            end = Offset(midX - diamond * 2.2f, midY),
-            strokeWidth = 1.dp.toPx()
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(Brush.horizontalGradient(listOf(Color.Transparent, color.copy(alpha = 0.6f))))
         )
-        drawLine(
-            color = color.copy(alpha = 0.45f),
-            start = Offset(midX + diamond * 2.2f, midY),
-            end = Offset(size.width, midY),
-            strokeWidth = 1.dp.toPx()
+        Spacer(modifier = Modifier.width(10.dp))
+        IlhamKhatamStar(modifier = Modifier.size(14.dp), color = color)
+        Spacer(modifier = Modifier.width(10.dp))
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.6f), Color.Transparent)))
         )
-
-        val path = Path().apply {
-            moveTo(midX, midY - diamond)
-            lineTo(midX + diamond, midY)
-            lineTo(midX, midY + diamond)
-            lineTo(midX - diamond, midY)
-            close()
-        }
-        drawPath(path = path, color = color)
     }
 }
 
@@ -329,10 +388,10 @@ fun IlhamScreenEntrance(
 
     AnimatedVisibility(
         visible = visible.value,
-        enter = fadeIn(tween(IlhamMotion.ScreenTransitionMs, easing = FastOutSlowInEasing)) +
+        enter = fadeIn(tween(IlhamMotion.ScreenTransitionMs, easing = IlhamMotion.EmphasizedEasing)) +
             slideInVertically(
-                animationSpec = tween(IlhamMotion.ScreenTransitionMs, easing = FastOutSlowInEasing),
-                initialOffsetY = { it / 16 }
+                animationSpec = tween(IlhamMotion.ScreenTransitionMs, easing = IlhamMotion.EmphasizedEasing),
+                initialOffsetY = { it / 12 }
             ),
         exit = fadeOut(tween(150))
     ) {

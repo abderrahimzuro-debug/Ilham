@@ -20,9 +20,6 @@ import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,7 +42,9 @@ import androidx.navigation.compose.rememberNavController
 import com.ilham.app.adhan.AdhanScheduler
 import com.ilham.app.data.IlhamPreferences
 import com.ilham.app.i18n.IlhamLanguageRegistry
+import com.ilham.app.ui.components.IlhamBottomBarItem
 import com.ilham.app.ui.components.IlhamNavMotion
+import com.ilham.app.ui.components.IlhamPillBottomBar
 import com.ilham.app.ui.components.IlhamSplashOverlay
 import com.ilham.app.ui.screens.AzkarScreen
 import com.ilham.app.ui.screens.HadithFiqhScreen
@@ -169,26 +168,17 @@ fun IlhamApp() {
         Box(modifier = Modifier.fillMaxSize()) {
             Scaffold(
                 bottomBar = {
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 4.dp
-                    ) {
-                        tabs.forEach { tab ->
-                            NavigationBarItem(
-                                selected = selectedTabRoute == tab.route,
-                                onClick = { navigateToTab(tab.route) },
-                                icon = { Icon(tab.icon, contentDescription = null) },
-                                label = { Text(tabLabel(tab)) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = if (darkTheme) IlhamColors.EmeraldDeep else IlhamColors.EmeraldPrimary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = if (darkTheme) IlhamColors.GoldLight else IlhamColors.GoldContainer,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                    IlhamPillBottomBar(
+                        items = tabs.map { tab ->
+                            IlhamBottomBarItem(
+                                route = tab.route,
+                                label = tabLabel(tab),
+                                icon = tab.icon
                             )
-                        }
-                    }
+                        },
+                        selectedRoute = selectedTabRoute,
+                        onSelect = { navigateToTab(it) }
+                    )
                 }
             ) { innerPadding ->
                 NavHost(
