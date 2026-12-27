@@ -1,6 +1,7 @@
 package com.ilham.app
 
 import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -35,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -108,7 +110,16 @@ fun IlhamApp() {
         // (Re)arm today's remaining adhan alarms on every launch; PendingIntent
         // identities are stable, so this replaces rather than duplicates alarms.
         AdhanScheduler.scheduleAllUpcoming(context)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        // Ask for notification permission at most once, and only when it is
+        // not already granted. (The system normally suppresses repeat prompts
+        // after a denial, but launching on every cold start/rotation is noisy
+        // and surprising; Settings offers a manual re-enable path.)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED &&
+            !prefs.notificationPermissionAsked
+        ) {
+            prefs.notificationPermissionAsked = true
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         val update = InAppUpdateManager.checkForUpdate(context)

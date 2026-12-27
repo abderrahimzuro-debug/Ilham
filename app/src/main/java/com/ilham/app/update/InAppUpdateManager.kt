@@ -96,6 +96,10 @@ object InAppUpdateManager {
             }
 
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                // Record the attempt even on failure (e.g. 404 while the repo
+                // has no published release yet), otherwise the 6h throttle
+                // below never engages and every cold start re-hits the API.
+                prefs.edit().putLong(KEY_LAST_CHECK_MS, now).apply()
                 return@withContext null
             }
 
@@ -138,6 +142,9 @@ object InAppUpdateManager {
                 isNewer = isNewer
             )
         } catch (_: Exception) {
+            // Throttle failed attempts too (offline launches, timeouts):
+            // without this stamp every cold start retries immediately.
+            prefs.edit().putLong(KEY_LAST_CHECK_MS, now).apply()
             null
         } finally {
             connection?.disconnect()

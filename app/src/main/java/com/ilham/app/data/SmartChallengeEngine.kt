@@ -482,7 +482,10 @@ object SmartChallengeEngine {
             if (c.requiresIncome && !hasIncome) return@filter false
             if (c.isVoluntaryFasting && (ctx.isRamadan || ctx.isForbiddenFastingDay)) return@filter false
             if (c.id in completedIds || c.id in activeIds) return@filter false
-            if (c.difficulty.level > maxAllowedDiff && c.durationDays <= 7) return@filter false
+            // Difficulty gate applies regardless of duration: previously a
+            // HARD long-duration challenge stayed eligible for beginners (and
+            // children capped at EASY), defeating the progression entirely.
+            if (c.difficulty.level > maxAllowedDiff) return@filter false
             true
         }
 

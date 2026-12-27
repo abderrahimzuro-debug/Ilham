@@ -12,6 +12,8 @@ object QiblaCalculator {
     private const val EARTH_RADIUS_KM = 6371.0
 
     fun bearingDegrees(latitude: Double, longitude: Double): Double {
+        require(latitude.isFinite() && longitude.isFinite()) { "latitude/longitude must be finite" }
+        require(latitude in -90.0..90.0 && longitude in -180.0..180.0) { "latitude/longitude out of range" }
         val lat1 = latitude * PI / 180.0
         val lat2 = KAABA_LAT * PI / 180.0
         val dLng = (KAABA_LNG - longitude) * PI / 180.0
@@ -23,6 +25,8 @@ object QiblaCalculator {
     }
 
     fun distanceKm(latitude: Double, longitude: Double): Double {
+        require(latitude.isFinite() && longitude.isFinite()) { "latitude/longitude must be finite" }
+        require(latitude in -90.0..90.0 && longitude in -180.0..180.0) { "latitude/longitude out of range" }
         val dLat = (KAABA_LAT - latitude) * PI / 180.0
         val dLng = (KAABA_LNG - longitude) * PI / 180.0
         val lat1 = latitude * PI / 180.0

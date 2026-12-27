@@ -36,6 +36,11 @@ object QuranContentRepository {
         reciters.firstOrNull { it.id == id } ?: reciters.first()
 
     fun globalAyahNumber(surahNumber: Int, ayahInSurah: Int): Int {
+        require(surahNumber in 1..114) { "surahNumber out of range: $surahNumber" }
+        val surah = QuranCatalog.allSurahs[surahNumber - 1]
+        require(ayahInSurah in 1..surah.ayahCount) {
+            "ayahInSurah $ayahInSurah out of range for surah $surahNumber (${surah.ayahCount} ayahs)"
+        }
         val before = QuranCatalog.allSurahs
             .takeWhile { it.number < surahNumber }
             .sumOf { it.ayahCount }

@@ -10,7 +10,9 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.location.Location
 import android.location.LocationManager
+import android.os.Build
 import androidx.core.content.ContextCompat
+import java.util.function.Consumer
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -67,6 +69,51 @@ object LocationAndCompassHelper {
         }
     }
 
+    /**
+     * Asynchronously requests a fresh fix. On API 30+ uses
+     * [LocationManager.getCurrentLocation] with the GPS provider; on API 29
+     * (and whenever no fresh fix arrives) falls back to the best last-known
+     * location. [callback] is always invoked exactly once (null on failure),
+     * on the main thread where the platform supports it.
+     */
+    @SuppressLint("MissingPermission")
+    fun requestCurrentLocation(context: Context, callback: (DeviceLocation?) -> Unit) {
+        if (!hasLocationPermission(context)) {
+            callback(null)
+            return
+        }
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        if (lm == null) {
+            callback(getBestLastKnownLocation(context))
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                val provider = if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                    LocationManager.GPS_PROVIDER
+                } else {
+                    LocationManager.NETWORK_PROVIDER
+                }
+                lm.getCurrentLocation(
+                    provider,
+                    null,
+                    ContextCompat.getMainExecutor(context),
+                    Consumer<Location> { loc ->
+                        callback(
+                            loc?.let {
+                                DeviceLocation(it.latitude, it.longitude, it.accuracy, it.provider ?: provider)
+                            } ?: getBestLastKnownLocation(context)
+                        )
+                    }
+                )
+            } catch (_: Exception) {
+                callback(getBestLastKnownLocation(context))
+            }
+        } else {
+            callback(getBestLastKnownLocation(context))
+        }
+    }
+
     fun isCompassSensorAvailable(context: Context): Boolean {
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return false
         return sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) != null ||
@@ -78,6 +125,8 @@ object LocationAndCompassHelper {
      * Exact great-circle Qibla bearing in degrees clockwise from True North [0, 360).
      */
     fun calculateQiblaBearing(latitude: Double, longitude: Double): Double {
+        require(latitude.isFinite() && longitude.isFinite()) { "latitude/longitude must be finite" }
+        require(latitude in -90.0..90.0 && longitude in -180.0..180.0) { "latitude/longitude out of range" }
         val userLat = Math.toRadians(latitude)
         val userLon = Math.toRadians(longitude)
         val kaabaLat = Math.toRadians(KAABA_LAT)

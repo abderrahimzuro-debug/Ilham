@@ -43,6 +43,35 @@ class IlhamPreferences(context: Context) {
         get() = prefs.getString("selected_reciter", "ar.alafasy") ?: "ar.alafasy"
         set(value) = prefs.edit().putString("selected_reciter", value).apply()
 
+    /** GPS auto-location for prayer times. Only ever enabled after the user
+     *  grants the location permission from Settings; the last obtained fix is
+     *  stored locally (as decimal strings) and reused until refreshed. */
+    var useAutoLocation: Boolean
+        get() = prefs.getBoolean("use_auto_location", false)
+        set(value) = prefs.edit().putBoolean("use_auto_location", value).apply()
+
+    var autoLatitude: String?
+        get() = prefs.getString("auto_latitude", null)
+        set(value) {
+            val e = prefs.edit()
+            if (value == null) e.remove("auto_latitude") else e.putString("auto_latitude", value)
+            e.apply()
+        }
+
+    var autoLongitude: String?
+        get() = prefs.getString("auto_longitude", null)
+        set(value) {
+            val e = prefs.edit()
+            if (value == null) e.remove("auto_longitude") else e.putString("auto_longitude", value)
+            e.apply()
+        }
+
+    /** True once the POST_NOTIFICATIONS prompt was shown, so MainActivity
+     *  does not re-nag on every cold start / recreation. */
+    var notificationPermissionAsked: Boolean
+        get() = prefs.getBoolean("notification_permission_asked", false)
+        set(value) = prefs.edit().putBoolean("notification_permission_asked", value).apply()
+
     var adhanVoiceId: String
         get() = prefs.getString("selected_adhan_voice", "makkah") ?: "makkah"
         set(value) = prefs.edit().putString("selected_adhan_voice", value).apply()

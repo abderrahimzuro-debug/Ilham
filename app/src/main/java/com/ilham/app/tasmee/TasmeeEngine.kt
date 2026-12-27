@@ -32,7 +32,11 @@ data class TasmeeSessionStats(
     val uncertain: Int,
     val errors: Int,
     val remaining: Int,
-    val accuracyPercent: Int
+    val accuracyPercent: Int,
+    /** Words revealed by the hint button. Tracked separately: a hint is
+     *  neither a success nor a mistake, so it is excluded from the accuracy
+     *  denominator (previously it silently counted as UNCERTAIN). */
+    val hinted: Int = 0
 )
 
 object TasmeeEngine {
@@ -79,8 +83,12 @@ object TasmeeEngine {
     fun similarity(a: String, b: String): Double {
         if (a == b) return 1.0
         if (a.isEmpty() || b.isEmpty()) return 0.0
-        val dist = levenshtein(a, b)
-        return 1.0 - dist.toDouble() / max(a.length, b.length).toDouble()
+        // Bound the O(n*m) DP: real Quranic words are far shorter than this,
+        // and a pathological multi-hundred-char token must not stall scoring.
+        val aa = a.take(256)
+        val bb = b.take(256)
+        val dist = levenshtein(aa, bb)
+        return 1.0 - dist.toDouble() / max(aa.length, bb.length).toDouble()
     }
 
     private fun levenshtein(a: String, b: String): Int {
@@ -111,7 +119,9 @@ object TasmeeEngine {
 
         val spokenTokens = spokenText
             .split(Regex("\\s+"))
-            .map { normalizeForTasmee(it) }
+            // Cap token length before scoring (see similarity()): spoken
+            // tokens are words; anything beyond 64 chars is recognizer noise.
+            .map { normalizeForTasmee(it).take(64) }
             .filter { it.isNotEmpty() }
 
         if (spokenTokens.isEmpty()) return words to cursor
@@ -177,9 +187,12 @@ object TasmeeEngine {
     fun computeStats(words: List<TasmeeWord>): TasmeeSessionStats {
         val total = words.size
         val correct = words.count { it.state == TasmeeWordState.CORRECT }
-        val uncertain = words.count { it.state == TasmeeWordState.UNCERTAIN || it.state == TasmeeWordState.HINTED }
+        val uncertain = words.count { it.state == TasmeeWordState.UNCERTAIN }
         val errors = words.count { it.state == TasmeeWordState.ERROR }
         val remaining = words.count { it.state == TasmeeWordState.HIDDEN }
+        val hinted = words.count { it.state == TasmeeWordState.HINTED }
+        // Hints are excluded from the denominator: asking for a hint is not
+        // a wrong attempt, it just means that word was not recited unaided.
         val attempted = correct + uncertain + errors
         val accuracy = if (attempted == 0) 0 else ((correct * 100.0) / attempted).toInt()
         return TasmeeSessionStats(
@@ -188,7 +201,8 @@ object TasmeeEngine {
             uncertain = uncertain,
             errors = errors,
             remaining = remaining,
-            accuracyPercent = accuracy
+            accuracyPercent = accuracy,
+            hinted = hinted
         )
     }
 }

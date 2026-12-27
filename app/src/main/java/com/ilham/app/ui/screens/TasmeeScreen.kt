@@ -447,9 +447,9 @@ fun TasmeeScreen(
                         )
                         Text(
                             text = if (isArabic) {
-                                "النسبة: ${stats.accuracyPercent}% • صحيح: ${stats.correct} • أخطاء: ${stats.errors} • تردد/تلميح: ${stats.uncertain}"
+                                "النسبة: ${stats.accuracyPercent}% • صحيح: ${stats.correct} • أخطاء: ${stats.errors} • تردد: ${stats.uncertain} • تلميح: ${stats.hinted}"
                             } else {
-                                "Accuracy: ${stats.accuracyPercent}% • Correct: ${stats.correct} • Errors: ${stats.errors} • Hints/Uncertain: ${stats.uncertain}"
+                                "Accuracy: ${stats.accuracyPercent}% • Correct: ${stats.correct} • Errors: ${stats.errors} • Uncertain: ${stats.uncertain} • Hinted: ${stats.hinted}"
                             },
                             style = MaterialTheme.typography.bodyMedium
                         )

@@ -38,6 +38,17 @@ class QiblaAndCatalogTest {
         assertEquals(6225, QuranContentRepository.globalAyahNumber(112, 4))
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun qiblaRejectsNonFiniteCoordinates() {
+        QiblaCalculator.bearingDegrees(Double.NaN, 0.0)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun globalAyahNumberRejectsOutOfRangeAyah() {
+        // Surah 114 has 6 ayahs; previously this silently returned 6237.
+        QuranContentRepository.globalAyahNumber(114, 7)
+    }
+
     @Test
     fun stripLeadingBismillahKeepsFatihahAndTawbahFirstAyah() {
         val text = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ"
