@@ -38,7 +38,7 @@ data class TasmeeSessionStats(
 object TasmeeEngine {
     // Strip Arabic diacritics, Uthmani marks, tatweel, and Quranic stop signs.
     private val diacriticsRegex = Regex("[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]")
-    private val nonArabicWordRegex = Regex("[^\\u0621-\\u064A\\u0671]")
+    private val nonArabicWordRegex = Regex("[^\\u0621-\\u064A\\u0671\\s]")
 
     fun normalizeForTasmee(input: String): String =
         input
@@ -52,6 +52,7 @@ object TasmeeEngine {
             .replace('ة', 'ه')
             .replace('ى', 'ي')
             .replace(nonArabicWordRegex, "")
+            .replace(Regex("\\s+"), " ")
             .trim()
 
     fun buildWords(ayahs: List<QuranAyah>): List<TasmeeWord> {
