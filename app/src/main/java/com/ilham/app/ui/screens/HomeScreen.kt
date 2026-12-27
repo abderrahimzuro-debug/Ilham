@@ -317,7 +317,7 @@ fun HomeScreen(
                                         val next = !isEnabled
                                         adhanStates[prayer.key] = next
                                         prefs.setAdhanEnabled(prayer.key, next)
-                                        AdhanScheduler.schedulePrayer(context, prayer, next)
+                                        AdhanScheduler.scheduleUpcomingOccurrence(context, prayer.key)
                                     }
                                 ) {
                                     Icon(

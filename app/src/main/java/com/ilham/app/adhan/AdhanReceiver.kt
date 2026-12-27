@@ -12,6 +12,18 @@ class AdhanReceiver : BroadcastReceiver() {
             action = AdhanService.ACTION_START
             putExtra(AdhanService.EXTRA_PRAYER_NAME, prayerName)
         }
-        ContextCompat.startForegroundService(context, serviceIntent)
+        // Re-arm in finally so the next occurrence is scheduled even if
+        // starting the foreground service fails.
+        try {
+            ContextCompat.startForegroundService(context, serviceIntent)
+        } finally {
+            val prayerKey = intent.getStringExtra(AdhanScheduler.EXTRA_PRAYER_KEY)
+            if (prayerKey != null) {
+                AdhanScheduler.scheduleUpcomingOccurrence(context, prayerKey)
+            } else {
+                // Alarm armed before the key extra existed: resolve by name.
+                AdhanScheduler.scheduleUpcomingOccurrenceForName(context, prayerName)
+            }
+        }
     }
 }
