@@ -1,5 +1,6 @@
 package com.ilham.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,10 +34,17 @@ import com.ilham.app.data.AdhanVoices
 import com.ilham.app.data.IlhamPreferences
 import com.ilham.app.data.PrayerTimesCalculator
 import com.ilham.app.data.QuranContentRepository
+import com.ilham.app.i18n.IlhamLanguageRegistry
+import com.ilham.app.ui.components.IlhamLanguageSelectorCard
 import com.ilham.app.ui.components.IlhamScreenEntrance
 import com.ilham.app.ui.components.IlhamSectionHeader
+import com.ilham.app.ui.components.IlhamSecurityStatusCard
 import com.ilham.app.ui.components.IlhamSettingsGroupCard
 import com.ilham.app.ui.components.RecitationSettingsSection
+import com.ilham.app.update.AppUpdateInfo
+import com.ilham.app.update.IlhamUpdatePromptDialog
+import com.ilham.app.update.InAppUpdateManager
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -46,6 +55,9 @@ fun SettingsScreen(
     reciterId: String,
     hanafiAsr: Boolean,
     minuteOffset: Int,
+    selectedLanguageCode: String = if (isArabic) "ar" else "en",
+    onLanguageSelected: (String) -> Unit = { onToggleLanguage() },
+    onOpenPrayerGuide: () -> Unit = {},
     onToggleLanguage: () -> Unit,
     onToggleTheme: () -> Unit,
     onToggleHanafiAsr: () -> Unit,
@@ -56,7 +68,32 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val prefs = remember { IlhamPreferences(context) }
+    val scope = rememberCoroutineScope()
+
     var selectedAdhanVoice by remember { mutableStateOf(prefs.adhanVoiceId) }
+    var showLanguagePicker by remember { mutableStateOf(false) }
+    var checkingUpdate by remember { mutableStateOf(false) }
+    var updateStatus by remember { mutableStateOf<String?>(null) }
+    var foundUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+
+    val currentLang = remember(selectedLanguageCode) {
+        IlhamLanguageRegistry.languageByCode(selectedLanguageCode)
+    }
+
+    foundUpdate?.let { info ->
+        IlhamUpdatePromptDialog(
+            updateInfo = info,
+            isArabic = isArabic,
+            onApproveDownload = {
+                foundUpdate = null
+                InAppUpdateManager.openDownloadUrl(context, info.downloadUrl)
+            },
+            onDismissLater = {
+                InAppUpdateManager.dismissVersion(context, info.latestVersion)
+                foundUpdate = null
+            }
+        )
+    }
 
     IlhamScreenEntrance {
         LazyColumn(
@@ -100,11 +137,8 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                text = if (isArabic) {
-                                    "العربية / English (لا تشمل المصحف أو الحديث)"
-                                } else {
-                                    "English / Arabic (Mushaf & Hadith stay in Arabic)"
-                                },
+                                text = "${currentLang.nativeName} • " +
+                                    if (isArabic) "(لا تشمل المصحف أو الحديث)" else "(Mushaf & Hadith stay in Arabic)",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -113,6 +147,20 @@ fun SettingsScreen(
                             checked = !isArabic,
                             onCheckedChange = { onToggleLanguage() }
                         )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(onClick = { showLanguagePicker = !showLanguagePicker }) {
+                            Text(
+                                if (showLanguagePicker) {
+                                    if (isArabic) "إخفاء اللغات" else "Hide Languages"
+                                } else {
+                                    if (isArabic) "اختيار من 29 لغة" else "Choose from 29 Languages"
+                                }
+                            )
+                        }
                     }
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                     Row(
@@ -132,6 +180,94 @@ fun SettingsScreen(
                         )
                     }
                 }
+            }
+
+            item {
+                AnimatedVisibility(visible = showLanguagePicker) {
+                    IlhamLanguageSelectorCard(
+                        selectedCode = selectedLanguageCode,
+                        isArabic = isArabic,
+                        onSelectLanguage = { code ->
+                            onLanguageSelected(code)
+                            showLanguagePicker = false
+                        }
+                    )
+                }
+            }
+
+            item {
+                IlhamSectionHeader(title = if (isArabic) "الدليل والتحديثات والحماية" else "Guide, Updates & Security")
+            }
+
+            item {
+                IlhamSettingsGroupCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isArabic) "دليل طريقة الصلاة والطهارة" else "Prayer & Wudu Guide",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(onClick = onOpenPrayerGuide) {
+                            Text(if (isArabic) "فتح" else "Open")
+                        }
+                    }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = if (isArabic) {
+                                "التحديثات (الإصدار الحالي: ${InAppUpdateManager.currentVersionName(context)})"
+                            } else {
+                                "Updates (Current: ${InAppUpdateManager.currentVersionName(context)})"
+                            },
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        OutlinedButton(
+                            enabled = !checkingUpdate,
+                            onClick = {
+                                checkingUpdate = true
+                                updateStatus = null
+                                scope.launch {
+                                    val info = InAppUpdateManager.checkForUpdate(context, force = true)
+                                    checkingUpdate = false
+                                    if (info != null && info.isNewer) {
+                                        foundUpdate = info
+                                    } else {
+                                        updateStatus = if (isArabic) {
+                                            "لا يوجد إصدار أحدث حالياً."
+                                        } else {
+                                            "No newer release found."
+                                        }
+                                    }
+                                }
+                            }
+                        ) {
+                            Text(
+                                if (checkingUpdate) {
+                                    if (isArabic) "جارٍ الفحص..." else "Checking..."
+                                } else {
+                                    if (isArabic) "فحص التحديثات الآن" else "Check for Updates"
+                                }
+                            )
+                        }
+                        updateStatus?.let {
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                IlhamSecurityStatusCard(isArabic = isArabic)
             }
 
             item {
