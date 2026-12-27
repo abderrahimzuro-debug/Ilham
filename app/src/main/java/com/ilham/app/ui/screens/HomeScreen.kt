@@ -2,6 +2,7 @@ package com.ilham.app.ui.screens
 
 import android.content.Intent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -28,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,9 +42,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ilham.app.adhan.AdhanScheduler
 import com.ilham.app.data.HijriDateHelper
 import com.ilham.app.data.IlhamPreferences
@@ -49,6 +54,11 @@ import com.ilham.app.data.IlhamSampleRepository
 import com.ilham.app.data.IlhamSearchEngine
 import com.ilham.app.data.PrayerTimesCalculator
 import com.ilham.app.data.SmartChallengeEngine
+import com.ilham.app.ui.components.IlhamHeroCard
+import com.ilham.app.ui.components.IlhamOrnamentalDivider
+import com.ilham.app.ui.components.IlhamScreenEntrance
+import com.ilham.app.ui.components.IlhamSectionHeader
+import com.ilham.app.ui.theme.IlhamColors
 import kotlinx.coroutines.delay
 import java.util.Calendar
 
@@ -126,50 +136,58 @@ fun HomeScreen(
         context.startActivity(Intent.createChooser(intent, null))
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = if (isArabic) "إلهام" else "Ilham",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "$hijriDate • ${if (isArabic) city.nameAr else city.nameEn}",
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
-                OutlinedButton(onClick = { showQibla = true }) {
-                    Icon(Icons.Rounded.Explore, contentDescription = null)
-                    Text(if (isArabic) " القبلة" else " Qibla")
+    IlhamScreenEntrance {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = if (isArabic) "إلهام" else "Ilham",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            border = BorderStroke(0.6.dp, IlhamColors.GoldAntique.copy(alpha = 0.45f))
+                        ) {
+                            Text(
+                                text = "$hijriDate • ${if (isArabic) city.nameAr else city.nameEn}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { showQibla = true },
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, IlhamColors.GoldAntique.copy(alpha = 0.6f))
+                    ) {
+                        Icon(Icons.Rounded.Explore, contentDescription = null)
+                        Text(if (isArabic) " القبلة" else " Qibla")
+                    }
                 }
             }
-        }
 
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
+            item {
+                IlhamHeroCard {
                     Text(
                         text = if (isArabic) "الصلاة القادمة" else "Next Prayer",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+                        style = MaterialTheme.typography.labelMedium,
+                        color = IlhamColors.GoldLight.copy(alpha = 0.92f)
                     )
+                    Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -177,295 +195,347 @@ fun HomeScreen(
                     ) {
                         Text(
                             text = if (isArabic) nextPrayer.nameAr else nextPrayer.nameEn,
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onPrimary
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
                         )
                         Text(
                             text = nextPrayer.formatted,
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onPrimary
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = IlhamColors.GoldLight
                         )
                     }
-                    Text(
-                        text = (if (isArabic) "المتبقي: " else "In: ") +
-                            PrayerTimesCalculator.formatCountdown(nextPrayer.timeMillis, nowMillis),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                }
-            }
-        }
-
-        item {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                placeholder = {
-                    Text(
-                        if (isArabic) "ابحث في السور، الحديث، الأذكار، الفقه..."
-                        else "Search Surahs, Hadith, Adhkar, Fiqh..."
-                    )
-                }
-            )
-        }
-
-        if (searchQuery.isNotBlank()) {
-            if (searchResults.isEmpty()) {
-                item {
-                    Text(
-                        text = if (isArabic) "لا توجد نتائج مطابقة." else "No matching results.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            } else {
-                items(searchResults) { result ->
-                    Card(
-                        onClick = { onNavigate(result.targetRoute) },
-                        modifier = Modifier.fillMaxWidth()
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.White.copy(alpha = 0.12f)
                     ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Text(
-                                text = result.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = result.subtitle,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                    }
-                }
-            }
-        } else {
-            items(prayers) { prayer ->
-                val isEnabled = adhanStates[prayer.key] ?: false
-                val cardColor by animateColorAsState(
-                    targetValue = if (prayer.isNext) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                    } else {
-                        MaterialTheme.colorScheme.surface
-                    },
-                    label = "prayer_row_bg"
-                )
-
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = cardColor)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = if (isArabic) prayer.nameAr else prayer.nameEn,
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = prayer.formatted,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        if (prayer.key != "sunrise") {
-                            IconButton(
-                                onClick = {
-                                    val next = !isEnabled
-                                    adhanStates[prayer.key] = next
-                                    prefs.setAdhanEnabled(prayer.key, next)
-                                    AdhanScheduler.schedulePrayer(context, prayer, next)
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = if (isEnabled) {
-                                        Icons.Rounded.NotificationsActive
-                                    } else {
-                                        Icons.Rounded.NotificationsOff
-                                    },
-                                    contentDescription = null,
-                                    tint = if (isEnabled) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-                                    }
-                                )
-                            }
-                        }
+                        Text(
+                            text = (if (isArabic) "المتبقي: " else "In: ") +
+                                PrayerTimesCalculator.formatCountdown(nextPrayer.timeMillis, nowMillis),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = IlhamColors.GoldLight,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
                     }
                 }
             }
 
             item {
-                Card(
-                    onClick = { onNavigate("challenges") },
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                    shape = RoundedCornerShape(16.dp),
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    placeholder = {
+                        Text(
+                            if (isArabic) "ابحث في السور، الحديث، الأذكار، الفقه..."
+                            else "Search Surahs, Hadith, Adhkar, Fiqh..."
+                        )
+                    }
+                )
+            }
+
+            if (searchQuery.isNotBlank()) {
+                if (searchResults.isEmpty()) {
+                    item {
+                        Text(
+                            text = if (isArabic) "لا توجد نتائج مطابقة." else "No matching results.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                } else {
+                    items(searchResults) { result ->
+                        Card(
+                            onClick = { onNavigate(result.targetRoute) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Column {
+                            Column(modifier = Modifier.padding(14.dp)) {
                                 Text(
-                                    text = if (isArabic) "محرك التحديات الذكي (2,000 تحدي)" else "Smart Challenges (2,000)",
+                                    text = result.title,
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = if (isArabic) {
-                                        "متجدد حسب الوقت الهجري والعمر • نشطة: $activeSmartCount"
-                                    } else {
-                                        "Adapts to Hijri calendar & age • Active: $activeSmartCount"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall
+                                    text = result.subtitle,
+                                    style = MaterialTheme.typography.bodyMedium
                                 )
                             }
                         }
-                        Text(
-                            text = "${SmartChallengeEngine.TARGET_BANK_SIZE}",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.secondary
+                    }
+                }
+            } else {
+                items(prayers) { prayer ->
+                    val isEnabled = adhanStates[prayer.key] ?: false
+                    val cardColor by animateColorAsState(
+                        targetValue = if (prayer.isNext) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                        label = "prayer_row_bg"
+                    )
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        border = if (prayer.isNext) {
+                            BorderStroke(1.2.dp, IlhamColors.GoldAntique)
+                        } else {
+                            BorderStroke(0.6.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                        },
+                        colors = CardDefaults.cardColors(containerColor = cardColor)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = if (isArabic) prayer.nameAr else prayer.nameEn,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = if (prayer.isNext) FontWeight.Bold else FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = prayer.formatted,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            if (prayer.key != "sunrise") {
+                                IconButton(
+                                    onClick = {
+                                        val next = !isEnabled
+                                        adhanStates[prayer.key] = next
+                                        prefs.setAdhanEnabled(prayer.key, next)
+                                        AdhanScheduler.schedulePrayer(context, prayer, next)
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = if (isEnabled) {
+                                            Icons.Rounded.NotificationsActive
+                                        } else {
+                                            Icons.Rounded.NotificationsOff
+                                        },
+                                        contentDescription = null,
+                                        tint = if (isEnabled) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Card(
+                        onClick = { onNavigate("challenges") },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.dp, IlhamColors.GoldAntique.copy(alpha = 0.65f)),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
                         )
-                    }
-                }
-            }
-
-            item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Column {
+                                    Text(
+                                        text = if (isArabic) "محرك التحديات الذكي (2,000 تحدي)" else "Smart Challenges (2,000)",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = if (isArabic) {
+                                            "متجدد حسب الوقت الهجري والعمر • نشطة: $activeSmartCount"
+                                        } else {
+                                            "Adapts to Hijri calendar & age • Active: $activeSmartCount"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                            }
                             Text(
-                                text = if (isArabic) "آية اليوم — ${dailyAyah.surahNameAr} (${dailyAyah.ayahNumber})"
-                                else "Ayah of the Day — ${dailyAyah.surahNameAr} (${dailyAyah.ayahNumber})",
-                                style = MaterialTheme.typography.labelSmall,
+                                text = "${SmartChallengeEngine.TARGET_BANK_SIZE}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.secondary
                             )
-                            IconButton(onClick = { shareText("${dailyAyah.textArabic}\n[${dailyAyah.surahNameAr}: ${dailyAyah.ayahNumber}]") }) {
-                                Icon(Icons.Rounded.Share, contentDescription = null)
-                            }
                         }
-                        Text(text = dailyAyah.textArabic, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-            }
 
-            item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(0.8.dp, IlhamColors.GoldAntique.copy(alpha = 0.45f)),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text(
-                                text = if (isArabic) "حديث اليوم — ${dailyHadith.sourceBook}"
-                                else "Hadith of the Day — ${dailyHadith.sourceBook}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                            IconButton(onClick = { shareText("${dailyHadith.textArabic}\n[${dailyHadith.sourceBook}]") }) {
-                                Icon(Icons.Rounded.Share, contentDescription = null)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (isArabic) "آية اليوم — ${dailyAyah.surahNameAr} (${dailyAyah.ayahNumber})"
+                                    else "Ayah of the Day — ${dailyAyah.surahNameAr} (${dailyAyah.ayahNumber})",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                                IconButton(onClick = { shareText("${dailyAyah.textArabic}\n[${dailyAyah.surahNameAr}: ${dailyAyah.ayahNumber}]") }) {
+                                    Icon(Icons.Rounded.Share, contentDescription = null)
+                                }
                             }
+                            IlhamOrnamentalDivider()
+                            Text(
+                                text = dailyAyah.textArabic,
+                                style = MaterialTheme.typography.bodyLarge,
+                                lineHeight = 28.sp
+                            )
                         }
-                        Text(text = dailyHadith.textArabic, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-            }
 
-            item {
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (isArabic) "التحدي اليومي والأسبوعي" else "Daily & Weekly Challenges",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        text = (if (isArabic) "السلسلة: " else "Streak: ") + prefs.getDailyStreak(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (isArabic) "حديث اليوم — ${dailyHadith.sourceBook}"
+                                    else "Hadith of the Day — ${dailyHadith.sourceBook}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                                IconButton(onClick = { shareText("${dailyHadith.textArabic}\n[${dailyHadith.sourceBook}]") }) {
+                                    Icon(Icons.Rounded.Share, contentDescription = null)
+                                }
+                            }
+                            Text(
+                                text = dailyHadith.textArabic,
+                                style = MaterialTheme.typography.bodyMedium,
+                                lineHeight = 25.sp
+                            )
+                        }
+                    }
                 }
-            }
 
-            items(IlhamSampleRepository.challenges) { challenge ->
-                val done = challengeStates[challenge.id] ?: false
-                Card(
-                    onClick = { onNavigate(challenge.targetRoute) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                item {
+                    Spacer(modifier = Modifier.height(4.dp))
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        IlhamSectionHeader(
+                            title = if (isArabic) "التحدي اليومي والأسبوعي" else "Daily & Weekly Challenges",
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
                             Text(
-                                text = if (isArabic) challenge.titleAr else challenge.titleEn,
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = if (isArabic) challenge.subtitleAr else challenge.subtitleEn,
-                                style = MaterialTheme.typography.bodyMedium
+                                text = (if (isArabic) "السلسلة: " else "Streak: ") + prefs.getDailyStreak(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
-                        IconButton(
-                            onClick = {
-                                val next = !done
-                                challengeStates[challenge.id] = next
-                                prefs.setChallengeDone(challenge.id, next)
-                            }
+                    }
+                }
+
+                items(IlhamSampleRepository.challenges) { challenge ->
+                    val done = challengeStates[challenge.id] ?: false
+                    Card(
+                        onClick = { onNavigate(challenge.targetRoute) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = if (done) {
-                                    Icons.Rounded.CheckCircle
-                                } else {
-                                    Icons.Rounded.RadioButtonUnchecked
-                                },
-                                contentDescription = null,
-                                tint = if (done) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isArabic) challenge.titleAr else challenge.titleEn,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    text = if (isArabic) challenge.subtitleAr else challenge.subtitleEn,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    val next = !done
+                                    challengeStates[challenge.id] = next
+                                    prefs.setChallengeDone(challenge.id, next)
                                 }
-                            )
+                            ) {
+                                Icon(
+                                    imageVector = if (done) {
+                                        Icons.Rounded.CheckCircle
+                                    } else {
+                                        Icons.Rounded.RadioButtonUnchecked
+                                    },
+                                    contentDescription = null,
+                                    tint = if (done) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                                    }
+                                )
+                            }
                         }
                     }
                 }
