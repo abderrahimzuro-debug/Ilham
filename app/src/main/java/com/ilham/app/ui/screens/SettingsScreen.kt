@@ -55,16 +55,16 @@ fun SettingsScreen(
     reciterId: String,
     hanafiAsr: Boolean,
     minuteOffset: Int,
-    selectedLanguageCode: String = if (isArabic) "ar" else "en",
-    onLanguageSelected: (String) -> Unit = { onToggleLanguage() },
-    onOpenPrayerGuide: () -> Unit = {},
     onToggleLanguage: () -> Unit,
     onToggleTheme: () -> Unit,
     onToggleHanafiAsr: () -> Unit,
     onMinuteOffsetChanged: (Int) -> Unit,
     onMethodChanged: (String) -> Unit,
     onCityChanged: (String) -> Unit,
-    onReciterChanged: (String) -> Unit
+    onReciterChanged: (String) -> Unit,
+    selectedLanguageCode: String = if (isArabic) "ar" else "en",
+    onLanguageSelected: (String) -> Unit = { onToggleLanguage() },
+    onOpenPrayerGuide: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val prefs = remember { IlhamPreferences(context) }
