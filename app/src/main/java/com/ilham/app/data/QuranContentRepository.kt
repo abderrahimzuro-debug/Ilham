@@ -17,15 +17,19 @@ data class QuranAyah(
 data class ReciterInfo(
     val id: String,
     val nameAr: String,
-    val nameEn: String
+    val nameEn: String,
+    val ayahBitrate: Int,
+    val surahEdition: String,
+    val surahBitrate: Int
 )
 
 object QuranContentRepository {
+    // Verified bitrates & editions per Al Quran Cloud / Islamic Network CDN docs.
     val reciters = listOf(
-        ReciterInfo("ar.alafasy", "مشاري راشد العفاسي", "Mishary Alafasy"),
-        ReciterInfo("ar.husary", "محمود خليل الحصري", "Mahmoud Al-Husary"),
-        ReciterInfo("ar.abdulbasitmurattal", "عبد الباسط عبد الصمد", "Abdul Basit (Murattal)"),
-        ReciterInfo("ar.minshawi", "محمد صديق المنشاوي", "Mohamed Al-Minshawi")
+        ReciterInfo("ar.alafasy", "مشاري راشد العفاسي", "Mishary Alafasy", 128, "ar.alafasy", 128),
+        ReciterInfo("ar.husary", "محمود خليل الحصري", "Mahmoud Al-Husary", 128, "ar.husary", 128),
+        ReciterInfo("ar.abdulbasitmurattal", "عبد الباسط عبد الصمد", "Abdul Basit (Murattal)", 64, "ar.abdulbasit", 192),
+        ReciterInfo("ar.minshawi", "محمد صديق المنشاوي", "Mohamed Al-Minshawi", 128, "ar.minshawi", 128)
     )
 
     fun reciterById(id: String): ReciterInfo =
@@ -38,11 +42,28 @@ object QuranContentRepository {
         return before + ayahInSurah
     }
 
-    fun surahAudioUrl(reciterId: String, surahNumber: Int): String =
-        "https://cdn.islamic.network/quran/audio-surah/128/$reciterId/$surahNumber.mp3"
+    fun surahAudioUrl(reciterId: String, surahNumber: Int): String {
+        val reciter = reciterById(reciterId)
+        return "https://cdn.islamic.network/quran/audio-surah/${reciter.surahBitrate}/${reciter.surahEdition}/$surahNumber.mp3"
+    }
 
-    fun ayahAudioUrl(reciterId: String, globalAyahNumber: Int): String =
-        "https://cdn.islamic.network/quran/audio/128/$reciterId/$globalAyahNumber.mp3"
+    fun ayahAudioUrl(reciterId: String, globalAyahNumber: Int): String {
+        val reciter = reciterById(reciterId)
+        return "https://cdn.islamic.network/quran/audio/${reciter.ayahBitrate}/${reciter.id}/$globalAyahNumber.mp3"
+    }
+
+    private val bismillahPrefixRegex = Regex(
+        "^\\uFEFF?ب[\\u064B-\\u065F\\u0670]*س[\\u064B-\\u065F\\u0670]*م[\\u064B-\\u065F\\u0670]*\\s+" +
+            "[\\u0671ا][\\u064B-\\u065F\\u0670]*ل[\\u064B-\\u065F\\u0670]*ل[\\u064B-\\u065F\\u0670]*ه[\\u064B-\\u065F\\u0670]*\\s+" +
+            "[\\u0671ا][\\u064B-\\u065F\\u0670]*ل[\\u064B-\\u065F\\u0670]*ر[\\u064B-\\u065F\\u0670]*ح[\\u064B-\\u065F\\u0670]*م[\\u064B-\\u065F\\u0670]*ن[\\u064B-\\u065F\\u0670]*\\s+" +
+            "[\\u0671ا][\\u064B-\\u065F\\u0670]*ل[\\u064B-\\u065F\\u0670]*ر[\\u064B-\\u065F\\u0670]*ح[\\u064B-\\u065F\\u0670]*ي[\\u064B-\\u065F\\u0670]*م[\\u064B-\\u065F\\u0670]*\\s*"
+    )
+
+    fun stripLeadingBismillah(surahNumber: Int, ayahInSurah: Int, text: String): String {
+        if (surahNumber == 1 || surahNumber == 9 || ayahInSurah != 1) return text
+        val cleaned = text.replaceFirst(bismillahPrefixRegex, "").trim()
+        return if (cleaned.isNotEmpty()) cleaned else text
+    }
 
     suspend fun loadSurahAyahs(context: Context, surahNumber: Int): Result<List<QuranAyah>> =
         withContext(Dispatchers.IO) {
@@ -78,11 +99,13 @@ object QuranContentRepository {
                     val list = ArrayList<QuranAyah>(ayahsArray.length())
                     for (i in 0 until ayahsArray.length()) {
                         val obj = ayahsArray.getJSONObject(i)
+                        val numInSurah = obj.getInt("numberInSurah")
+                        val rawText = obj.getString("text")
                         list.add(
                             QuranAyah(
-                                numberInSurah = obj.getInt("numberInSurah"),
+                                numberInSurah = numInSurah,
                                 globalNumber = obj.getInt("number"),
-                                text = obj.getString("text")
+                                text = stripLeadingBismillah(surahNumber, numInSurah, rawText)
                             )
                         )
                     }
@@ -98,10 +121,11 @@ object QuranContentRepository {
             if (fallback != null) {
                 val parts = fallback.split("۝").map { it.trim() }.filter { it.isNotEmpty() }
                 val mapped = parts.mapIndexed { idx, txt ->
+                    val numInSurah = idx + 1
                     QuranAyah(
-                        numberInSurah = idx + 1,
-                        globalNumber = globalAyahNumber(surahNumber, idx + 1),
-                        text = txt
+                        numberInSurah = numInSurah,
+                        globalNumber = globalAyahNumber(surahNumber, numInSurah),
+                        text = stripLeadingBismillah(surahNumber, numInSurah, txt)
                     )
                 }
                 return@withContext Result.success(mapped)

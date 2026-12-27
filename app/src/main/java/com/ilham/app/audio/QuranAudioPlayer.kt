@@ -8,6 +8,7 @@ import com.ilham.app.data.QuranContentRepository
 class QuranAudioPlayer {
     private var player: MediaPlayer? = null
     private var currentRepeatLeft: Int = 0
+    private var sequenceStopRequested: Boolean = false
 
     fun playUrl(
         url: String,
@@ -78,9 +79,48 @@ class QuranAudioPlayer {
         )
     }
 
+    fun playAyahSequence(
+        reciterId: String,
+        globalAyahNumbers: List<Int>,
+        startIndex: Int = 0,
+        speed: Float = 1.0f,
+        onStateChanged: (Boolean) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (globalAyahNumbers.isEmpty() || startIndex >= globalAyahNumbers.size) {
+            onStateChanged(false)
+            return
+        }
+        sequenceStopRequested = false
+        playUrl(
+            url = QuranContentRepository.ayahAudioUrl(reciterId, globalAyahNumbers[startIndex]),
+            repeatTimes = 1,
+            speed = speed,
+            onStateChanged = { playing ->
+                if (playing || startIndex == globalAyahNumbers.lastIndex || sequenceStopRequested) {
+                    onStateChanged(playing)
+                }
+            },
+            onFinished = {
+                if (!sequenceStopRequested && startIndex + 1 < globalAyahNumbers.size) {
+                    playAyahSequence(
+                        reciterId = reciterId,
+                        globalAyahNumbers = globalAyahNumbers,
+                        startIndex = startIndex + 1,
+                        speed = speed,
+                        onStateChanged = onStateChanged,
+                        onError = onError
+                    )
+                }
+            },
+            onError = onError
+        )
+    }
+
     fun playSurah(
         reciterId: String,
         surahNumber: Int,
+        fallbackAyahGlobalNumbers: List<Int> = emptyList(),
         speed: Float = 1.0f,
         onStateChanged: (Boolean) -> Unit,
         onError: (String) -> Unit
@@ -90,11 +130,24 @@ class QuranAudioPlayer {
             repeatTimes = 1,
             speed = speed,
             onStateChanged = onStateChanged,
-            onError = onError
+            onError = { msg ->
+                if (fallbackAyahGlobalNumbers.isNotEmpty()) {
+                    playAyahSequence(
+                        reciterId = reciterId,
+                        globalAyahNumbers = fallbackAyahGlobalNumbers,
+                        speed = speed,
+                        onStateChanged = onStateChanged,
+                        onError = onError
+                    )
+                } else {
+                    onError(msg)
+                }
+            }
         )
     }
 
     fun stop() {
+        sequenceStopRequested = true
         currentRepeatLeft = 0
         player?.let {
             try {

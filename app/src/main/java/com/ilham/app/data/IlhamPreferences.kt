@@ -43,6 +43,10 @@ class IlhamPreferences(context: Context) {
         get() = prefs.getString("selected_reciter", "ar.alafasy") ?: "ar.alafasy"
         set(value) = prefs.edit().putString("selected_reciter", value).apply()
 
+    var adhanVoiceId: String
+        get() = prefs.getString("selected_adhan_voice", "makkah") ?: "makkah"
+        set(value) = prefs.edit().putString("selected_adhan_voice", value).apply()
+
     var audioSpeed: Float
         get() = prefs.getFloat("audio_speed", 1.0f).coerceIn(0.75f, 1.5f)
         set(value) = prefs.edit().putFloat("audio_speed", value.coerceIn(0.75f, 1.5f)).apply()

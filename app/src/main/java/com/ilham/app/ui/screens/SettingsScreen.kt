@@ -16,11 +16,17 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.ilham.app.adhan.AdhanScheduler
+import com.ilham.app.data.AdhanVoices
+import com.ilham.app.data.IlhamPreferences
 import com.ilham.app.data.PrayerTimesCalculator
 import com.ilham.app.data.QuranContentRepository
 
@@ -42,6 +48,8 @@ fun SettingsScreen(
     onReciterChanged: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val prefs = remember { IlhamPreferences(context) }
+    var selectedAdhanVoice by remember { mutableStateOf(prefs.adhanVoiceId) }
 
     LazyColumn(
         modifier = Modifier
@@ -179,17 +187,53 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = if (isArabic) "اختبار تنبيه الأذان" else "Test Adhan Alert",
+                        text = if (isArabic) "اختبار صوت الأذان" else "Test Adhan Sound",
                         style = MaterialTheme.typography.titleMedium
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { AdhanScheduler.triggerTestAdhan(context) }) {
-                            Text(if (isArabic) "تشغيل الاختبار" else "Test")
+                            Text(if (isArabic) "تشغيل الأذان" else "Play Adhan")
                         }
                         OutlinedButton(onClick = { AdhanScheduler.stopAdhan(context) }) {
                             Text(if (isArabic) "إيقاف" else "Stop")
                         }
                     }
+                }
+            }
+        }
+
+        item {
+            Text(
+                text = if (isArabic) "صوت المؤذن للأذان" else "Adhan Voice (Muezzin)",
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+
+        items(AdhanVoices.list, key = { it.id }) { voice ->
+            Card(
+                onClick = {
+                    selectedAdhanVoice = voice.id
+                    prefs.adhanVoiceId = voice.id
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = voice.id == selectedAdhanVoice,
+                        onClick = {
+                            selectedAdhanVoice = voice.id
+                            prefs.adhanVoiceId = voice.id
+                        }
+                    )
+                    Text(
+                        text = if (isArabic) voice.nameAr else voice.nameEn,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
             }
         }

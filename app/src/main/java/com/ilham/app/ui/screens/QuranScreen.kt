@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ilham.app.audio.QuranAudioPlayer
@@ -186,9 +187,17 @@ fun QuranScreen(
                                         isPlaying = false
                                     } else {
                                         statusMessage = null
+                                        val globalNums = if (ayahs.isNotEmpty()) {
+                                            ayahs.map { it.globalNumber }
+                                        } else {
+                                            (1..selectedSurah.ayahCount).map {
+                                                QuranContentRepository.globalAyahNumber(selectedSurah.number, it)
+                                            }
+                                        }
                                         audioPlayer.playSurah(
                                             reciterId = reciterId,
                                             surahNumber = selectedSurah.number,
+                                            fallbackAyahGlobalNumbers = globalNums,
                                             speed = playbackSpeed,
                                             onStateChanged = { isPlaying = it },
                                             onError = { statusMessage = it }
@@ -289,6 +298,21 @@ fun QuranScreen(
                     }
                 }
             } else {
+                // Separate centered Bismillah header for all Surahs except Al-Fatihah (1) & At-Tawbah (9).
+                if (!showBookmarkedOnly && selectedSurah.number != 1 && selectedSurah.number != 9) {
+                    item {
+                        Text(
+                            text = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            textAlign = TextAlign.Center,
+                            fontSize = (fontSizeSp + 1).sp,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
+
                 // Mushaf text strictly stays in Arabic regardless of UI language setting.
                 items(displayedAyahs, key = { it.globalNumber }) { ayah ->
                     val bookmarked = bookmarks.contains("${selectedSurah.number}:${ayah.numberInSurah}")

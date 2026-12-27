@@ -13,6 +13,11 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.ilham.app.MainActivity
+import com.ilham.app.data.AdhanVoices
+import com.ilham.app.data.IlhamPreferences
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
 class AdhanService : Service() {
     companion object {
@@ -24,16 +29,20 @@ class AdhanService : Service() {
     }
 
     private var mediaPlayer: MediaPlayer? = null
+    @Volatile
+    private var isStopped = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            isStopped = true
             stopAdhan()
             stopSelf()
             return START_NOT_STICKY
         }
 
+        isStopped = false
         val prayerName = intent?.getStringExtra(EXTRA_PRAYER_NAME) ?: "الصلاة"
         createNotificationChannel()
 
@@ -71,11 +80,101 @@ class AdhanService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
 
-        playAlarmSound()
+        val voice = AdhanVoices.byId(IlhamPreferences(this).adhanVoiceId)
+        playRealAdhan(voice.id, voice.url)
         return START_NOT_STICKY
     }
 
-    private fun playAlarmSound() {
+    private fun playRealAdhan(voiceId: String, remoteUrl: String) {
+        Thread {
+            val cacheDir = File(filesDir, "adhan_cache").apply { mkdirs() }
+            val cachedFile = File(cacheDir, "adhan_$voiceId.mp3")
+
+            if (!cachedFile.exists() || cachedFile.length() < 10_000L) {
+                try {
+                    val conn = (URL(remoteUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 8_000
+                        readTimeout = 15_000
+                        instanceFollowRedirects = true
+                    }
+                    if (conn.responseCode == 200) {
+                        val tempFile = File(cacheDir, "adhan_${voiceId}.tmp")
+                        conn.inputStream.use { input ->
+                            tempFile.outputStream().use { output ->
+                                input.copyTo(output)
+                            }
+                        }
+                        if (tempFile.length() > 10_000L) {
+                            tempFile.renameTo(cachedFile)
+                        } else {
+                            tempFile.delete()
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
+
+            if (isStopped) return@Thread
+
+            if (cachedFile.exists() && cachedFile.length() > 10_000L) {
+                playLocalFile(cachedFile)
+            } else {
+                // Stream directly if not yet cached, falling back to default alarm only if offline.
+                playRemoteOrFallback(remoteUrl)
+            }
+        }.start()
+    }
+
+    private fun playLocalFile(file: File) {
+        stopAdhan()
+        try {
+            mediaPlayer = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                setDataSource(file.absolutePath)
+                setOnCompletionListener { stopSelf() }
+                setOnErrorListener { _, _, _ ->
+                    playFallbackAlarm()
+                    true
+                }
+                prepare()
+                if (!isStopped) start()
+            }
+        } catch (_: Exception) {
+            playFallbackAlarm()
+        }
+    }
+
+    private fun playRemoteOrFallback(remoteUrl: String) {
+        stopAdhan()
+        try {
+            mediaPlayer = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                setDataSource(remoteUrl)
+                setOnCompletionListener { stopSelf() }
+                setOnErrorListener { _, _, _ ->
+                    playFallbackAlarm()
+                    true
+                }
+                prepare()
+                if (!isStopped) start()
+            }
+        } catch (_: Exception) {
+            playFallbackAlarm()
+        }
+    }
+
+    private fun playFallbackAlarm() {
+        if (isStopped) return
         stopAdhan()
         try {
             val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
@@ -88,11 +187,9 @@ class AdhanService : Service() {
                         .build()
                 )
                 setDataSource(this@AdhanService, uri)
-                setOnCompletionListener {
-                    stopSelf()
-                }
+                setOnCompletionListener { stopSelf() }
                 prepare()
-                start()
+                if (!isStopped) start()
             }
         } catch (_: Exception) {
             stopSelf()
@@ -111,6 +208,7 @@ class AdhanService : Service() {
     }
 
     override fun onDestroy() {
+        isStopped = true
         stopAdhan()
         super.onDestroy()
     }
