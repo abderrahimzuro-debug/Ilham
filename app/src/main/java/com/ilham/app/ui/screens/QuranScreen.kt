@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bookmark
@@ -22,7 +24,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -36,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -48,12 +50,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ilham.app.audio.QuranAudioPlayer
+import com.ilham.app.audio.QuranAudioController
+import com.ilham.app.audio.QuranPlaybackPreferences
+import com.ilham.app.audio.TrackedAyah
 import com.ilham.app.data.IlhamPreferences
 import com.ilham.app.data.IlhamSearchEngine
 import com.ilham.app.data.QuranAyah
 import com.ilham.app.data.QuranCatalog
 import com.ilham.app.data.QuranContentRepository
+import com.ilham.app.ui.components.FullSurahPlaybackCard
+import com.ilham.app.ui.components.WordTrackedAyahText
 
 @Composable
 fun QuranScreen(
@@ -62,7 +68,8 @@ fun QuranScreen(
     reciterId: String
 ) {
     val context = LocalContext.current
-    val audioPlayer = remember { QuranAudioPlayer() }
+    val playbackPrefs = remember(context) { QuranPlaybackPreferences(context) }
+    val playbackState by QuranAudioController.state.collectAsState()
     val reciter = remember(reciterId) { QuranContentRepository.reciterById(reciterId) }
 
     var repeatCount by remember { mutableIntStateOf(prefs.memorizationRepeatCount) }
@@ -76,11 +83,32 @@ fun QuranScreen(
     var showTasmeeMode by remember { mutableStateOf(false) }
     var ayahs by remember { mutableStateOf<List<QuranAyah>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
-    var isPlaying by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
 
+    val listState = rememberLazyListState()
+
+    // Keep QuranPlaybackPreferences synced with selected reciter & speed.
+    LaunchedEffect(reciterId) {
+        playbackPrefs.setSelectedReciterId(reciterId)
+    }
+    LaunchedEffect(playbackSpeed) {
+        playbackPrefs.setPlaybackSpeed(playbackSpeed)
+        QuranAudioController.setPlaybackSpeed(playbackSpeed)
+    }
+
+    // Listen for automatic Surah advance (when current Surah finishes and auto-next is enabled).
     DisposableEffect(Unit) {
-        onDispose { audioPlayer.stop() }
+        QuranAudioController.setOnSurahChangedListener { nextSurah ->
+            prefs.lastSurahNumber = nextSurah
+            selectedSurahNumber = nextSurah
+        }
+        onDispose {
+            QuranAudioController.setOnSurahChangedListener(null)
+            // Keep audio alive if background playback setting is enabled.
+            if (!playbackPrefs.isKeepPlayingInBackgroundEnabled()) {
+                QuranAudioController.stop(context)
+            }
+        }
     }
 
     LaunchedEffect(selectedSurahNumber) {
@@ -98,6 +126,23 @@ fun QuranScreen(
                     "Connect once to load and cache this Surah for offline reading."
                 }
             }
+    }
+
+    // Smoothly auto-scroll to keep the currently recited ayah visible on screen.
+    LaunchedEffect(playbackState.surahNumber, playbackState.currentAyahIndex, showBookmarkedOnly) {
+        val activeSurah = selectedSurahNumber ?: return@LaunchedEffect
+        if (!showBookmarkedOnly &&
+            playbackState.surahNumber == activeSurah &&
+            playbackState.currentAyahIndex >= 0 &&
+            playbackState.isFullSurahMode
+        ) {
+            val headerOffset = if (activeSurah != 1 && activeSurah != 9) 4 else 3
+            val targetItem = headerOffset + playbackState.currentAyahIndex
+            try {
+                listState.animateScrollToItem(targetItem)
+            } catch (_: Exception) {
+            }
+        }
     }
 
     fun copyText(text: String) {
@@ -134,7 +179,12 @@ fun QuranScreen(
             ayahs
         }
 
+        val trackedAyahs = remember(ayahs) {
+            ayahs.map { TrackedAyah(it.numberInSurah, it.globalNumber, it.text) }
+        }
+
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(16.dp),
@@ -147,8 +197,6 @@ fun QuranScreen(
                 ) {
                     IconButton(
                         onClick = {
-                            audioPlayer.stop()
-                            isPlaying = false
                             showTasmeeMode = false
                             selectedSurahNumber = null
                         }
@@ -171,6 +219,36 @@ fun QuranScreen(
             }
 
             item {
+                FullSurahPlaybackCard(
+                    surahNumber = selectedSurah.number,
+                    surahName = "سورة ${selectedSurah.nameArabic}",
+                    playbackState = playbackState,
+                    onPlayFullSurah = {
+                        statusMessage = null
+                        if (trackedAyahs.isNotEmpty()) {
+                            QuranAudioController.playFullSurah(
+                                context = context,
+                                surahNumber = selectedSurah.number,
+                                surahName = "سورة ${selectedSurah.nameArabic}",
+                                ayahs = trackedAyahs,
+                                startIndex = 0,
+                                reciterId = reciterId
+                            )
+                        } else {
+                            statusMessage = if (isArabic) {
+                                "حمّل آيات السورة أولاً لبدء التلاوة."
+                            } else {
+                                "Load the Surah ayahs first to start recitation."
+                            }
+                        }
+                    },
+                    onTogglePlayPause = { QuranAudioController.togglePlayPause(context) },
+                    onStop = { QuranAudioController.stop(context) },
+                    onNextSurah = { QuranAudioController.skipNextSurah(context) }
+                )
+            }
+
+            item {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -182,39 +260,7 @@ fun QuranScreen(
                         ) {
                             Button(
                                 onClick = {
-                                    if (isPlaying) {
-                                        audioPlayer.stop()
-                                        isPlaying = false
-                                    } else {
-                                        statusMessage = null
-                                        val globalNums = if (ayahs.isNotEmpty()) {
-                                            ayahs.map { it.globalNumber }
-                                        } else {
-                                            (1..selectedSurah.ayahCount).map {
-                                                QuranContentRepository.globalAyahNumber(selectedSurah.number, it)
-                                            }
-                                        }
-                                        audioPlayer.playSurah(
-                                            reciterId = reciterId,
-                                            surahNumber = selectedSurah.number,
-                                            fallbackAyahGlobalNumbers = globalNums,
-                                            speed = playbackSpeed,
-                                            onStateChanged = { isPlaying = it },
-                                            onError = { statusMessage = it }
-                                        )
-                                    }
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = if (isPlaying) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
-                                    contentDescription = null
-                                )
-                                Text(if (isPlaying) (if (isArabic) " إيقاف" else " Stop") else (if (isArabic) " تشغيل" else " Play"))
-                            }
-                            Button(
-                                onClick = {
-                                    audioPlayer.stop()
-                                    isPlaying = false
+                                    QuranAudioController.stop(context)
                                     if (ayahs.isNotEmpty()) {
                                         showTasmeeMode = true
                                     } else {
@@ -229,11 +275,6 @@ fun QuranScreen(
                                 Icon(Icons.Rounded.Mic, contentDescription = null)
                                 Text(if (isArabic) " تسميع" else " Tasmee")
                             }
-                        }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
                             OutlinedButton(
                                 onClick = {
                                     val next = if (repeatCount >= 10) 1 else repeatCount + 1
@@ -255,6 +296,11 @@ fun QuranScreen(
                                     prefs.audioSpeed = next
                                 }
                             ) { Text("${playbackSpeed}x") }
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             OutlinedButton(
                                 onClick = {
                                     val next = (fontSizeSp - 2).coerceAtLeast(14)
@@ -269,12 +315,12 @@ fun QuranScreen(
                                     prefs.quranFontSizeSp = next
                                 }
                             ) { Text("A+") }
+                            FilterChip(
+                                selected = showBookmarkedOnly,
+                                onClick = { showBookmarkedOnly = !showBookmarkedOnly },
+                                label = { Text(if (isArabic) "المحفوظة فقط" else "Bookmarked") }
+                            )
                         }
-                        FilterChip(
-                            selected = showBookmarkedOnly,
-                            onClick = { showBookmarkedOnly = !showBookmarkedOnly },
-                            label = { Text(if (isArabic) "الآيات المحفوظة فقط" else "Bookmarked Only") }
-                        )
                         statusMessage?.let { msg ->
                             Text(
                                 text = msg,
@@ -314,8 +360,12 @@ fun QuranScreen(
                 }
 
                 // Mushaf text strictly stays in Arabic regardless of UI language setting.
-                items(displayedAyahs, key = { it.globalNumber }) { ayah ->
+                itemsIndexed(displayedAyahs, key = { _, item -> item.globalNumber }) { _, ayah ->
                     val bookmarked = bookmarks.contains("${selectedSurah.number}:${ayah.numberInSurah}")
+                    val isActiveAyah = playbackState.surahNumber == selectedSurah.number &&
+                        playbackState.currentAyahNumber == ayah.numberInSurah &&
+                        (playbackState.isPlaying || playbackState.isPaused)
+
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -329,7 +379,11 @@ fun QuranScreen(
                                 Text(
                                     text = "آية ${ayah.numberInSurah}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.secondary
+                                    color = if (isActiveAyah) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.secondary
+                                    }
                                 )
                                 Row {
                                     IconButton(
@@ -357,13 +411,12 @@ fun QuranScreen(
                                     IconButton(
                                         onClick = {
                                             statusMessage = null
-                                            audioPlayer.playAyah(
-                                                reciterId = reciterId,
-                                                globalAyahNumber = ayah.globalNumber,
-                                                repeatTimes = repeatCount,
-                                                speed = playbackSpeed,
-                                                onStateChanged = { isPlaying = it },
-                                                onError = { statusMessage = it }
+                                            QuranAudioController.playSingleAyah(
+                                                context = context,
+                                                surahNumber = selectedSurah.number,
+                                                surahName = "سورة ${selectedSurah.nameArabic}",
+                                                ayah = TrackedAyah(ayah.numberInSurah, ayah.globalNumber, ayah.text),
+                                                reciterId = reciterId
                                             )
                                         }
                                     ) {
@@ -375,10 +428,11 @@ fun QuranScreen(
                                     }
                                 }
                             }
-                            Text(
-                                text = ayah.text,
-                                fontSize = fontSizeSp.sp,
-                                lineHeight = (fontSizeSp * 1.7f).sp
+                            WordTrackedAyahText(
+                                ayahText = ayah.text,
+                                isActiveAyah = isActiveAyah,
+                                activeWordIndex = if (isActiveAyah) playbackState.activeWordIndex else -1,
+                                fontSize = fontSizeSp.sp
                             )
                         }
                     }

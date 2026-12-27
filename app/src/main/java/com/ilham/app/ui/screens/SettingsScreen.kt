@@ -29,6 +29,7 @@ import com.ilham.app.data.AdhanVoices
 import com.ilham.app.data.IlhamPreferences
 import com.ilham.app.data.PrayerTimesCalculator
 import com.ilham.app.data.QuranContentRepository
+import com.ilham.app.ui.components.RecitationSettingsSection
 
 @Composable
 fun SettingsScreen(
@@ -63,6 +64,10 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.primary
             )
+        }
+
+        item {
+            RecitationSettingsSection()
         }
 
         item {
