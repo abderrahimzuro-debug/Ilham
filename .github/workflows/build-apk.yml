@@ -70,7 +70,7 @@ jobs:
               f = loc.get("file", "") if loc is not None else ""
               ln = loc.get("line", "") if loc is not None else ""
               f = f.replace("/home/runner/work/Gemini-Workspace/Gemini-Workspace/", "")
-              if sev == "Error":
+              if sev in ("Error", "Fatal"):
                   errs += 1
                   print(f"::error file={f},line={ln},title={iid}::{msg}")
               elif sev == "Warning":
