@@ -8,18 +8,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.SelfImprovement
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -46,16 +43,17 @@ import androidx.navigation.compose.rememberNavController
 import com.ilham.app.adhan.AdhanScheduler
 import com.ilham.app.data.IlhamPreferences
 import com.ilham.app.i18n.IlhamLanguageRegistry
+import com.ilham.app.ui.components.IlhamNavMotion
 import com.ilham.app.ui.components.IlhamSplashOverlay
 import com.ilham.app.ui.screens.AzkarScreen
 import com.ilham.app.ui.screens.HadithFiqhScreen
 import com.ilham.app.ui.screens.HomeScreen
+import com.ilham.app.ui.screens.IlhamMoreHubScreen
 import com.ilham.app.ui.screens.PrayerGuideScreen
 import com.ilham.app.ui.screens.QuranScreen
 import com.ilham.app.ui.screens.SettingsScreen
 import com.ilham.app.ui.screens.SmartChallengesScreen
 import com.ilham.app.ui.theme.IlhamColors
-import com.ilham.app.ui.theme.IlhamMotion
 import com.ilham.app.ui.theme.IlhamTheme
 import com.ilham.app.update.AppUpdateInfo
 import com.ilham.app.update.IlhamUpdatePromptDialog
@@ -71,7 +69,7 @@ sealed class IlhamRoute(
     data object Quran : IlhamRoute("quran", "القرآن", "Quran", Icons.Rounded.MenuBook)
     data object Hadith : IlhamRoute("hadith", "الحديث", "Hadith", Icons.Rounded.AutoStories)
     data object Azkar : IlhamRoute("azkar", "الأذكار", "Adhkar", Icons.Rounded.SelfImprovement)
-    data object Settings : IlhamRoute("settings", "الإعدادات", "Settings", Icons.Rounded.Settings)
+    data object More : IlhamRoute("more", "المزيد", "More", Icons.Rounded.GridView)
 }
 
 class MainActivity : ComponentActivity() {
@@ -128,20 +126,23 @@ fun IlhamApp() {
         IlhamRoute.Quran,
         IlhamRoute.Hadith,
         IlhamRoute.Azkar,
-        IlhamRoute.Settings
+        IlhamRoute.More
     )
+
+    val subRoutes = remember { setOf("challenges", "prayer_guide", "settings") }
+    val selectedTabRoute = if (currentRoute in subRoutes) IlhamRoute.More.route else currentRoute
 
     fun tabLabel(tab: IlhamRoute): String = when (tab) {
         IlhamRoute.Home -> uiStrings.home
         IlhamRoute.Quran -> uiStrings.quran
         IlhamRoute.Hadith -> uiStrings.hadith
         IlhamRoute.Azkar -> uiStrings.azkar
-        IlhamRoute.Settings -> uiStrings.settings
+        IlhamRoute.More -> if (uiLanguage == "ar") tab.labelAr else tab.labelEn
     }
 
     fun navigateToTab(route: String) {
-        if (route == "challenges" || route == "prayer_guide") {
-            navController.navigate(route)
+        if (route in subRoutes) {
+            navController.navigate(route) { launchSingleTop = true }
             return
         }
         navController.navigate(route) {
@@ -163,7 +164,7 @@ fun IlhamApp() {
                     ) {
                         tabs.forEach { tab ->
                             NavigationBarItem(
-                                selected = currentRoute == tab.route,
+                                selected = selectedTabRoute == tab.route,
                                 onClick = { navigateToTab(tab.route) },
                                 icon = { Icon(tab.icon, contentDescription = null) },
                                 label = { Text(tabLabel(tab)) },
@@ -183,8 +184,8 @@ fun IlhamApp() {
                     navController = navController,
                     startDestination = IlhamRoute.Home.route,
                     modifier = Modifier.padding(innerPadding),
-                    enterTransition = { fadeIn(tween(IlhamMotion.ScreenTransitionMs)) },
-                    exitTransition = { fadeOut(tween(180)) }
+                    enterTransition = { IlhamNavMotion.enterTab },
+                    exitTransition = { IlhamNavMotion.exitTab }
                 ) {
                     composable(IlhamRoute.Home.route) {
                         HomeScreen(
@@ -196,16 +197,6 @@ fun IlhamApp() {
                             minuteOffset = minuteOffset,
                             onNavigate = { target -> navigateToTab(target) }
                         )
-                    }
-                    composable("challenges") {
-                        SmartChallengesScreen(
-                            isArabic = uiLanguage == "ar",
-                            prefs = prefs,
-                            onBack = { navController.popBackStack() }
-                        )
-                    }
-                    composable("prayer_guide") {
-                        PrayerGuideScreen(isArabic = uiLanguage == "ar")
                     }
                     composable(IlhamRoute.Quran.route) {
                         QuranScreen(
@@ -223,7 +214,42 @@ fun IlhamApp() {
                             prefs = prefs
                         )
                     }
-                    composable(IlhamRoute.Settings.route) {
+                    composable(IlhamRoute.More.route) {
+                        IlhamMoreHubScreen(
+                            isArabic = uiLanguage == "ar",
+                            cityId = cityId,
+                            onNavigate = { target -> navigateToTab(target) }
+                        )
+                    }
+                    composable(
+                        route = "challenges",
+                        enterTransition = { IlhamNavMotion.enterSubScreen },
+                        exitTransition = { IlhamNavMotion.exitSubScreen },
+                        popEnterTransition = { IlhamNavMotion.popEnterSubScreen },
+                        popExitTransition = { IlhamNavMotion.popExitSubScreen }
+                    ) {
+                        SmartChallengesScreen(
+                            isArabic = uiLanguage == "ar",
+                            prefs = prefs,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                    composable(
+                        route = "prayer_guide",
+                        enterTransition = { IlhamNavMotion.enterSubScreen },
+                        exitTransition = { IlhamNavMotion.exitSubScreen },
+                        popEnterTransition = { IlhamNavMotion.popEnterSubScreen },
+                        popExitTransition = { IlhamNavMotion.popExitSubScreen }
+                    ) {
+                        PrayerGuideScreen(isArabic = uiLanguage == "ar")
+                    }
+                    composable(
+                        route = "settings",
+                        enterTransition = { IlhamNavMotion.enterSubScreen },
+                        exitTransition = { IlhamNavMotion.exitSubScreen },
+                        popEnterTransition = { IlhamNavMotion.popEnterSubScreen },
+                        popExitTransition = { IlhamNavMotion.popExitSubScreen }
+                    ) {
                         SettingsScreen(
                             isArabic = uiLanguage == "ar",
                             darkTheme = darkTheme,
@@ -232,12 +258,6 @@ fun IlhamApp() {
                             reciterId = reciterId,
                             hanafiAsr = hanafiAsr,
                             minuteOffset = minuteOffset,
-                            selectedLanguageCode = uiLanguage,
-                            onLanguageSelected = { code ->
-                                uiLanguage = code
-                                prefs.uiLanguage = code
-                            },
-                            onOpenPrayerGuide = { navigateToTab("prayer_guide") },
                             onToggleLanguage = {
                                 val next = if (uiLanguage == "ar") "en" else "ar"
                                 uiLanguage = next
@@ -272,7 +292,13 @@ fun IlhamApp() {
                             onReciterChanged = { next ->
                                 reciterId = next
                                 prefs.reciterId = next
-                            }
+                            },
+                            selectedLanguageCode = uiLanguage,
+                            onLanguageSelected = { code ->
+                                uiLanguage = code
+                                prefs.uiLanguage = code
+                            },
+                            onOpenPrayerGuide = { navigateToTab("prayer_guide") }
                         )
                     }
                 }
