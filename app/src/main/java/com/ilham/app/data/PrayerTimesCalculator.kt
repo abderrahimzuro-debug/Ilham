@@ -80,6 +80,8 @@ object PrayerTimesCalculator {
         latitude: Double = DEFAULT_LAT,
         longitude: Double = DEFAULT_LNG,
         methodId: String = "MWL",
+        hanafiAsr: Boolean = false,
+        minuteOffset: Int = 0,
         nowMillis: Long = System.currentTimeMillis()
     ): List<ComputedPrayerTime> {
         val method = methodById(methodId)
@@ -97,20 +99,22 @@ object PrayerTimesCalculator {
         val sunrise = dhuhr - hourAngle(latitude, decl, -0.833) / 15.0
         val sunset = dhuhr + hourAngle(latitude, decl, -0.833) / 15.0
         val fajr = dhuhr - hourAngle(latitude, decl, -method.fajrAngle) / 15.0
-        val asr = dhuhr + asrHourAngle(latitude, decl, 1.0) / 15.0
+        val asrShadow = if (hanafiAsr) 2.0 else 1.0
+        val asr = dhuhr + asrHourAngle(latitude, decl, asrShadow) / 15.0
         val isha = if (method.ishaIntervalMinutes != null) {
             sunset + method.ishaIntervalMinutes / 60.0
         } else {
             dhuhr + hourAngle(latitude, decl, -(method.ishaAngle ?: 17.0)) / 15.0
         }
 
+        val offsetHours = minuteOffset / 60.0
         val raw = listOf(
-            Triple("fajr", "الفجر" to "Fajr", fajr),
-            Triple("sunrise", "الشروق" to "Sunrise", sunrise),
-            Triple("dhuhr", "الظهر" to "Dhuhr", dhuhr),
-            Triple("asr", "العصر" to "Asr", asr),
-            Triple("maghrib", "المغرب" to "Maghrib", sunset),
-            Triple("isha", "العشاء" to "Isha", isha)
+            Triple("fajr", "الفجر" to "Fajr", fajr + offsetHours),
+            Triple("sunrise", "الشروق" to "Sunrise", sunrise + offsetHours),
+            Triple("dhuhr", "الظهر" to "Dhuhr", dhuhr + offsetHours),
+            Triple("asr", "العصر" to "Asr", asr + offsetHours),
+            Triple("maghrib", "المغرب" to "Maghrib", sunset + offsetHours),
+            Triple("isha", "العشاء" to "Isha", isha + offsetHours)
         )
 
         val items = raw.map { (key, names, hoursFloat) ->

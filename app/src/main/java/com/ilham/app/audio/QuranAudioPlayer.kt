@@ -2,6 +2,7 @@ package com.ilham.app.audio
 
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.media.PlaybackParams
 import com.ilham.app.data.QuranContentRepository
 
 class QuranAudioPlayer {
@@ -11,7 +12,9 @@ class QuranAudioPlayer {
     fun playUrl(
         url: String,
         repeatTimes: Int = 1,
+        speed: Float = 1.0f,
         onStateChanged: (Boolean) -> Unit,
+        onFinished: (() -> Unit)? = null,
         onError: (String) -> Unit
     ) {
         stop()
@@ -25,8 +28,12 @@ class QuranAudioPlayer {
                         .build()
                 )
                 setDataSource(url)
-                setOnPreparedListener {
-                    it.start()
+                setOnPreparedListener { mp ->
+                    try {
+                        mp.playbackParams = PlaybackParams().setSpeed(speed.coerceIn(0.5f, 2.0f))
+                    } catch (_: Exception) {
+                    }
+                    mp.start()
                     onStateChanged(true)
                 }
                 setOnCompletionListener { mp ->
@@ -36,6 +43,7 @@ class QuranAudioPlayer {
                         mp.start()
                     } else {
                         onStateChanged(false)
+                        onFinished?.invoke()
                     }
                 }
                 setOnErrorListener { _, _, _ ->
@@ -55,13 +63,17 @@ class QuranAudioPlayer {
         reciterId: String,
         globalAyahNumber: Int,
         repeatTimes: Int,
+        speed: Float = 1.0f,
         onStateChanged: (Boolean) -> Unit,
+        onFinished: (() -> Unit)? = null,
         onError: (String) -> Unit
     ) {
         playUrl(
             url = QuranContentRepository.ayahAudioUrl(reciterId, globalAyahNumber),
             repeatTimes = repeatTimes,
+            speed = speed,
             onStateChanged = onStateChanged,
+            onFinished = onFinished,
             onError = onError
         )
     }
@@ -69,12 +81,14 @@ class QuranAudioPlayer {
     fun playSurah(
         reciterId: String,
         surahNumber: Int,
+        speed: Float = 1.0f,
         onStateChanged: (Boolean) -> Unit,
         onError: (String) -> Unit
     ) {
         playUrl(
             url = QuranContentRepository.surahAudioUrl(reciterId, surahNumber),
             repeatTimes = 1,
+            speed = speed,
             onStateChanged = onStateChanged,
             onError = onError
         )

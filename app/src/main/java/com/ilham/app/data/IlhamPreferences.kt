@@ -25,6 +25,14 @@ class IlhamPreferences(context: Context) {
         get() = prefs.getString("calc_method", "MWL") ?: "MWL"
         set(value) = prefs.edit().putString("calc_method", value).apply()
 
+    var hanafiAsr: Boolean
+        get() = prefs.getBoolean("hanafi_asr", false)
+        set(value) = prefs.edit().putBoolean("hanafi_asr", value).apply()
+
+    var prayerMinuteOffset: Int
+        get() = prefs.getInt("prayer_minute_offset", 0).coerceIn(-15, 15)
+        set(value) = prefs.edit().putInt("prayer_minute_offset", value.coerceIn(-15, 15)).apply()
+
     var cityId: String
         get() = prefs.getString("selected_city", "algiers") ?: "algiers"
         set(value) = prefs.edit().putString("selected_city", value).apply()
@@ -33,6 +41,14 @@ class IlhamPreferences(context: Context) {
         get() = prefs.getString("selected_reciter", "ar.alafasy") ?: "ar.alafasy"
         set(value) = prefs.edit().putString("selected_reciter", value).apply()
 
+    var audioSpeed: Float
+        get() = prefs.getFloat("audio_speed", 1.0f).coerceIn(0.75f, 1.5f)
+        set(value) = prefs.edit().putFloat("audio_speed", value.coerceIn(0.75f, 1.5f)).apply()
+
+    var quranFontSizeSp: Int
+        get() = prefs.getInt("quran_font_size_sp", 19).coerceIn(14, 30)
+        set(value) = prefs.edit().putInt("quran_font_size_sp", value.coerceIn(14, 30)).apply()
+
     var memorizationRepeatCount: Int
         get() = prefs.getInt("mem_repeat_count", 3)
         set(value) = prefs.edit().putInt("mem_repeat_count", value.coerceIn(1, 10)).apply()
@@ -40,6 +56,30 @@ class IlhamPreferences(context: Context) {
     var lastSurahNumber: Int
         get() = prefs.getInt("last_surah_number", 1)
         set(value) = prefs.edit().putInt("last_surah_number", value.coerceIn(1, 114)).apply()
+
+    var lifetimeTasbihCount: Int
+        get() = prefs.getInt("lifetime_tasbih_count", 0)
+        set(value) = prefs.edit().putInt("lifetime_tasbih_count", value.coerceAtLeast(0)).apply()
+
+    fun getBookmarks(): Set<String> =
+        prefs.getStringSet("ayah_bookmarks", emptySet())?.toSet() ?: emptySet()
+
+    fun toggleBookmark(surahNumber: Int, ayahInSurah: Int): Boolean {
+        val key = "$surahNumber:$ayahInSurah"
+        val current = getBookmarks().toMutableSet()
+        val added = if (current.contains(key)) {
+            current.remove(key)
+            false
+        } else {
+            current.add(key)
+            true
+        }
+        prefs.edit().putStringSet("ayah_bookmarks", current).apply()
+        return added
+    }
+
+    fun isBookmarked(surahNumber: Int, ayahInSurah: Int): Boolean =
+        getBookmarks().contains("$surahNumber:$ayahInSurah")
 
     fun isAdhanEnabled(prayerKey: String): Boolean =
         prefs.getBoolean("adhan_enabled_$prayerKey", prayerKey != "sunrise")

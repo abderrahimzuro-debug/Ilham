@@ -28,6 +28,16 @@
             android:name=".adhan.AdhanReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".adhan.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".adhan.AdhanService"
             android:exported="false"
