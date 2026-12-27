@@ -24,7 +24,18 @@ jobs:
           gradle-version: 8.9
 
       - name: Run unit tests
-        run: gradle testDebugUnitTest --no-daemon
+        run: |
+          set -o pipefail
+          gradle testDebugUnitTest --no-daemon 2>&1 | tee /tmp/gradle-test.log
+
+      - name: Surface failure details as annotations
+        if: always()
+        run: |
+          {
+            grep -E "^e: " /tmp/gradle-test.log || true
+            grep -E "FAILED|error:" /tmp/gradle-test.log || true
+            grep -h -E "<failure|<error" app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null || true
+          } | head -40 | while IFS= read -r line; do echo "::error::$line"; done
 
       - name: Run Android Lint
         continue-on-error: true
