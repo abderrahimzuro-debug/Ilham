@@ -23,11 +23,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.ilham.app.data.IlhamPreferences
 import com.ilham.app.ui.screens.AzkarScreen
 import com.ilham.app.ui.screens.HadithFiqhScreen
 import com.ilham.app.ui.screens.HomeScreen
@@ -60,9 +62,13 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun IlhamApp() {
+    val context = LocalContext.current
+    val prefs = remember { IlhamPreferences(context) }
+
     // Multilingual applies to UI/settings only, never to Mushaf or Hadith Arabic texts.
-    var uiLanguage by remember { mutableStateOf("ar") }
-    var darkTheme by remember { mutableStateOf(false) }
+    var uiLanguage by remember { mutableStateOf(prefs.uiLanguage) }
+    var darkTheme by remember { mutableStateOf(prefs.darkTheme) }
+    var methodId by remember { mutableStateOf(prefs.calculationMethodId) }
 
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -76,6 +82,16 @@ fun IlhamApp() {
         IlhamRoute.Settings
     )
 
+    fun navigateToTab(route: String) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
     IlhamTheme(darkTheme = darkTheme) {
         Scaffold(
             bottomBar = {
@@ -83,15 +99,7 @@ fun IlhamApp() {
                     tabs.forEach { tab ->
                         NavigationBarItem(
                             selected = currentRoute == tab.route,
-                            onClick = {
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                            onClick = { navigateToTab(tab.route) },
                             icon = { Icon(tab.icon, contentDescription = null) },
                             label = { Text(if (uiLanguage == "ar") tab.labelAr else tab.labelEn) }
                         )
@@ -107,26 +115,45 @@ fun IlhamApp() {
                 composable(IlhamRoute.Home.route) {
                     HomeScreen(
                         isArabic = uiLanguage == "ar",
-                        onNavigate = { target -> navController.navigate(target) }
+                        prefs = prefs,
+                        methodId = methodId,
+                        onNavigate = { target -> navigateToTab(target) }
                     )
                 }
                 composable(IlhamRoute.Quran.route) {
-                    QuranScreen(isArabic = uiLanguage == "ar")
+                    QuranScreen(
+                        isArabic = uiLanguage == "ar",
+                        prefs = prefs
+                    )
                 }
                 composable(IlhamRoute.Hadith.route) {
                     HadithFiqhScreen(isArabic = uiLanguage == "ar")
                 }
                 composable(IlhamRoute.Azkar.route) {
-                    AzkarScreen(isArabic = uiLanguage == "ar")
+                    AzkarScreen(
+                        isArabic = uiLanguage == "ar",
+                        prefs = prefs
+                    )
                 }
                 composable(IlhamRoute.Settings.route) {
                     SettingsScreen(
                         isArabic = uiLanguage == "ar",
                         darkTheme = darkTheme,
+                        methodId = methodId,
                         onToggleLanguage = {
-                            uiLanguage = if (uiLanguage == "ar") "en" else "ar"
+                            val next = if (uiLanguage == "ar") "en" else "ar"
+                            uiLanguage = next
+                            prefs.uiLanguage = next
                         },
-                        onToggleTheme = { darkTheme = !darkTheme }
+                        onToggleTheme = {
+                            val next = !darkTheme
+                            darkTheme = next
+                            prefs.darkTheme = next
+                        },
+                        onMethodChanged = { next ->
+                            methodId = next
+                            prefs.calculationMethodId = next
+                        }
                     )
                 }
             }

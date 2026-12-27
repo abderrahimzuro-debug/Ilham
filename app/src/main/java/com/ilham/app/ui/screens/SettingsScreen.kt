@@ -6,79 +6,149 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.ilham.app.adhan.AdhanScheduler
+import com.ilham.app.data.PrayerTimesCalculator
 
 @Composable
 fun SettingsScreen(
     isArabic: Boolean,
     darkTheme: Boolean,
+    methodId: String,
     onToggleLanguage: () -> Unit,
-    onToggleTheme: () -> Unit
+    onToggleTheme: () -> Unit,
+    onMethodChanged: (String) -> Unit
 ) {
-    Column(
+    val context = LocalContext.current
+
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = if (isArabic) "الإعدادات" else "Settings",
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.primary
-        )
+        item {
+            Text(
+                text = if (isArabic) "الإعدادات" else "Settings",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = if (isArabic) "لغة الواجهة" else "UI Language",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        text = if (isArabic) {
-                            "العربية / English (لا تشمل المصحف أو الحديث)"
-                        } else {
-                            "English / Arabic (Mushaf & Hadith stay in Arabic)"
-                        },
-                        style = MaterialTheme.typography.bodyMedium
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isArabic) "لغة الواجهة" else "UI Language",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = if (isArabic) {
+                                "العربية / English (لا تشمل المصحف أو الحديث)"
+                            } else {
+                                "English / Arabic (Mushaf & Hadith stay in Arabic)"
+                            },
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    Switch(
+                        checked = !isArabic,
+                        onCheckedChange = { onToggleLanguage() }
                     )
                 }
-                Switch(
-                    checked = !isArabic,
-                    onCheckedChange = { onToggleLanguage() }
-                )
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isArabic) "الوضع الليلي" else "Dark Theme",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Switch(
+                        checked = darkTheme,
+                        onCheckedChange = { onToggleTheme() }
+                    )
+                }
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = if (isArabic) "اختبار تنبيه الأذان" else "Test Adhan Alert",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { AdhanScheduler.triggerTestAdhan(context) }) {
+                            Text(if (isArabic) "تشغيل الاختبار" else "Test")
+                        }
+                        OutlinedButton(onClick = { AdhanScheduler.stopAdhan(context) }) {
+                            Text(if (isArabic) "إيقاف" else "Stop")
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Text(
+                text = if (isArabic) "طريقة حساب مواقيت الصلاة" else "Prayer Calculation Method",
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+
+        items(PrayerTimesCalculator.methods, key = { it.id }) { method ->
+            Card(
+                onClick = { onMethodChanged(method.id) },
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = if (isArabic) "الوضع الليلي" else "Dark Theme",
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Switch(
-                    checked = darkTheme,
-                    onCheckedChange = { onToggleTheme() }
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = method.id == methodId,
+                        onClick = { onMethodChanged(method.id) }
+                    )
+                    Text(
+                        text = if (isArabic) method.nameAr else method.nameEn,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             }
         }
     }
