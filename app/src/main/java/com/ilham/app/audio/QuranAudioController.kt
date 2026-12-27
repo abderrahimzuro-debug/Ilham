@@ -17,10 +17,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
+import com.ilham.app.data.QuranCatalog
+import com.ilham.app.data.QuranContentRepository
 
 data class TrackedAyah(
     val numberInSurah: Int,
@@ -374,11 +372,14 @@ object QuranAudioController {
         )
 
         scope.launch {
-            val loaded = withContext(Dispatchers.IO) {
-                fetchSurahWithCache(appContext, nextSurahNumber)
-            }
-            if (loaded != null && loaded.second.isNotEmpty()) {
-                val (nextSurahName, ayahs) = loaded
+            // Single shared loader: bundled asset → on-disk cache → network,
+            // with atomic caching handled inside QuranContentRepository.
+            val loaded = QuranContentRepository.loadSurahAyahs(appContext, nextSurahNumber).getOrNull()
+            if (!loaded.isNullOrEmpty()) {
+                val ayahs = loaded.map { TrackedAyah(it.numberInSurah, it.globalNumber, it.text) }
+                val nextSurahName = QuranCatalog.allSurahs
+                    .firstOrNull { it.number == nextSurahNumber }
+                    ?.let { "سورة ${it.nameArabic}" } ?: "سورة $nextSurahNumber"
                 onSurahChangedListener?.invoke(nextSurahNumber)
                 playFullSurah(
                     context = appContext,
@@ -396,68 +397,6 @@ object QuranAudioController {
                 QuranPlaybackService.stop(appContext)
             }
         }
-    }
-
-    private fun fetchSurahWithCache(
-        context: Context,
-        surahNumber: Int
-    ): Pair<String, List<TrackedAyah>>? {
-        return try {
-            val cacheDir = File(context.filesDir, "quran_cache").apply { mkdirs() }
-            val cacheFile = File(cacheDir, "surah_$surahNumber.json")
-
-            val jsonBody = if (cacheFile.exists() && cacheFile.length() > 100L) {
-                cacheFile.readText(Charsets.UTF_8)
-            } else {
-                val url = URL("https://api.alquran.cloud/v1/surah/$surahNumber/quran-uthmani")
-                val conn = (url.openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 10000
-                    readTimeout = 10000
-                    requestMethod = "GET"
-                }
-                val text = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                conn.disconnect()
-                cacheFile.writeText(text, Charsets.UTF_8)
-                text
-            }
-
-            val data = JSONObject(jsonBody).getJSONObject("data")
-            val name = data.optString("name", "سورة $surahNumber")
-            val ayahsArray = data.getJSONArray("ayahs")
-            val startGlobal = startGlobalAyah(surahNumber)
-            val result = ArrayList<TrackedAyah>(ayahsArray.length())
-
-            for (i in 0 until ayahsArray.length()) {
-                val item = ayahsArray.getJSONObject(i)
-                val numberInSurah = item.optInt("numberInSurah", i + 1)
-                val globalNumber = item.optInt("number", startGlobal + i)
-                var text = item.optString("text", "").trim()
-                if (i == 0 && surahNumber != 1 && surahNumber != 9) {
-                    text = stripLeadingBismillah(text)
-                }
-                result.add(TrackedAyah(numberInSurah, globalNumber, text))
-            }
-            name to result
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    private fun stripLeadingBismillah(text: String): String {
-        val prefixes = listOf(
-            "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
-            "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
-            "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ",
-            "بسم الله الرحمن الرحيم"
-        )
-        var cleaned = text.trim()
-        for (prefix in prefixes) {
-            if (cleaned.startsWith(prefix)) {
-                cleaned = cleaned.removePrefix(prefix).trim()
-                break
-            }
-        }
-        return cleaned
     }
 
     private fun startWordTracker(appContext: Context) {

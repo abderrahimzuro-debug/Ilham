@@ -91,26 +91,32 @@ class AdhanService : Service() {
             val cachedFile = File(cacheDir, "adhan_$voiceId.mp3")
 
             if (!cachedFile.exists() || cachedFile.length() < 10_000L) {
+                val tempFile = File(cacheDir, "adhan_${voiceId}.tmp")
+                var conn: HttpURLConnection? = null
                 try {
-                    val conn = (URL(remoteUrl).openConnection() as HttpURLConnection).apply {
+                    conn = (URL(remoteUrl).openConnection() as HttpURLConnection).apply {
                         connectTimeout = 8_000
                         readTimeout = 15_000
                         instanceFollowRedirects = true
                     }
                     if (conn.responseCode == 200) {
-                        val tempFile = File(cacheDir, "adhan_${voiceId}.tmp")
                         conn.inputStream.use { input ->
                             tempFile.outputStream().use { output ->
                                 input.copyTo(output)
                             }
                         }
                         if (tempFile.length() > 10_000L) {
-                            tempFile.renameTo(cachedFile)
+                            if (!tempFile.renameTo(cachedFile)) {
+                                tempFile.delete()
+                            }
                         } else {
                             tempFile.delete()
                         }
                     }
                 } catch (_: Exception) {
+                    tempFile.delete()
+                } finally {
+                    conn?.disconnect()
                 }
             }
 
