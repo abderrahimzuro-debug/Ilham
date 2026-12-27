@@ -49,8 +49,53 @@ jobs:
           name: Ilham-lint-report
           path: app/build/reports/lint-results-debug.*
 
+      - name: Surface lint errors as annotations
+        if: always()
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET, collections, pathlib
+          p = pathlib.Path("app/build/reports/lint-results-debug.xml")
+          if not p.exists():
+              print("::warning::Lint XML report not found")
+              raise SystemExit
+          root = ET.parse(p).getroot()
+          warn = collections.Counter()
+          errs = 0
+          for issue in root.iter("issue"):
+              sev = issue.get("severity", "")
+              iid = issue.get("id", "?")
+              msg = (issue.get("message", "") or "").replace("\n", " ")[:300]
+              loc = issue.find("location")
+              f = loc.get("file", "") if loc is not None else ""
+              ln = loc.get("line", "") if loc is not None else ""
+              f = f.replace("/home/runner/work/Gemini-Workspace/Gemini-Workspace/", "")
+              if sev == "Error":
+                  errs += 1
+                  print(f"::error file={f},line={ln},title={iid}::{msg}")
+              elif sev == "Warning":
+                  warn[iid] += 1
+          summary = ", ".join(f"{k}={v}" for k, v in sorted(warn.items(), key=lambda x: -x[1]))
+          print(f"::notice::Lint errors: {errs}; warnings by id: {summary}")
+          PY
+
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
+
+      - name: Verify APK contents and signature
+        if: success()
+        continue-on-error: true
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          COUNT=$(unzip -l "$APK" | grep -c "assets/quran/ar/.*\.json" || true)
+          echo "::notice::Quran asset JSON files inside APK: $COUNT"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/*/ 2>/dev/null | sort -V | tail -1)
+          if [ -n "$BT" ]; then
+            "$BT/aapt" dump badging "$APK" 2>/dev/null | grep -E "^package:|^sdkVersion:|^targetSdkVersion:" | while IFS= read -r l; do echo "::notice::$l"; done
+            "$BT/apksigner" verify --verbose "$APK" 2>&1 | head -3 | while IFS= read -r l; do echo "::notice::apksigner: $l"; done
+          else
+            echo "::warning::Android build-tools not found on runner; aapt/apksigner checks skipped"
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
