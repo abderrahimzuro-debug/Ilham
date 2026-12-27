@@ -18,7 +18,10 @@ class TasmeeEngineTest {
 
     @Test
     fun normalize_stripsDiacriticsAndUnifiesAlefForms() {
-        assertEquals("بسم الله", TasmeeEngine.normalizeForTasmee("بِسْمِ ٱللَّهِ"))
+        // Normalization is per-token: callers split on whitespace first, and
+        // the space character itself is stripped as a non-Arabic-word char.
+        assertEquals("بسم", TasmeeEngine.normalizeForTasmee("بِسْمِ"))
+        assertEquals("الله", TasmeeEngine.normalizeForTasmee("ٱللَّهِ"))
         assertEquals("الرحمن", TasmeeEngine.normalizeForTasmee("الرَّحْمَٰنِ"))
     }
 
